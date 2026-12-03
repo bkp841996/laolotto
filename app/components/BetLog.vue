@@ -13,8 +13,11 @@
       <template #topAmount-cell="{ row }">{{ fmt(row.original.topAmount) }}</template>
       <template #bottomAmount-cell="{ row }">{{ fmt(row.original.bottomAmount) }}</template>
       <template #customer-cell="{ row }">{{ row.original.customer || DEFAULT_CUSTOMER }}</template>
+      <template #createdBy-cell="{ row }">
+        <span class="text-muted">{{ row.original.createdBy || '-' }}</span>
+      </template>
       <template #actions-cell="{ row }">
-        <UButton size="xs" color="error" variant="outline" label="ลบ" @click="remove(row.original.id)" />
+        <UButton size="xs" color="error" variant="outline" label="ลบ" :disabled="draw.closed" @click="remove(row.original.id)" />
       </template>
     </UTable>
   </UCard>
@@ -34,6 +37,7 @@ const columns: TableColumn<SavedBet>[] = [
   { accessorKey: 'topAmount', header: 'บน', meta: { class: { th: 'text-right', td: 'text-right tabular-nums' } } },
   { accessorKey: 'bottomAmount', header: 'ล่าง', meta: { class: { th: 'text-right', td: 'text-right tabular-nums' } } },
   { accessorKey: 'customer', header: 'ลูกค้า' },
+  { accessorKey: 'createdBy', header: 'คนคีย์' },
   { id: 'actions', header: '', meta: { class: { td: 'text-right' } } }
 ]
 

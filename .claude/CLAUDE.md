@@ -28,7 +28,8 @@ persona / workflow (รอ "OK" ก่อนแก้โค้ด ฯลฯ) อ
 - `app/lib/persistence.ts` — ส่ง patch + version ไป API, จัดการ 409
 - `app/lib/draw-view.ts` — ตรรกะหน้าจอแบบ pure (กรอง/เรียง/สรุป/CSV/เลขอั้น) มี test
 - `app/layouts/default.vue` — sidebar (`UDashboardGroup`) + เริ่ม sync งวด; หน้า `login.vue` ใช้ `layout: false`
-- หน้า: `/` แดชบอร์ด, `/draw-settings` ตั้งค่างวด, `/settings` ตั้งค่าระบบ (บัญชีผู้ใช้), `/login`
+- หน้า: `/` แดชบอร์ด, `/draw-settings` ตั้งค่างวด, `/history` + `/history/[id]` ประวัติงวด, `/activity` บันทึกการใช้งาน (Admin), `/settings` ตั้งค่าระบบ, `/login`
+- `shared/lotto/audit.ts` — แปลงคำสั่งเป็นรายการบันทึก (`describeCommand`, `mergeDetail`)
 - `migrations/000N_*.sql` — schema D1
 
 ## ข้อมูลงวด (สำคัญ)
@@ -37,6 +38,9 @@ persona / workflow (รอ "OK" ก่อนแก้โค้ด ฯลฯ) อ
 - เพิ่ม field ใหม่ใน `Draw` ต้องแก้ทั้ง `initialDraw`, `fields`/`collections` และ validation ใน `applyDrawCommand` (`shared/lotto/state.ts`) ไม่งั้น server ปฏิเสธ
 - แก้ state ฝั่ง client แล้วต้องเรียก `save()` เอง (ไม่มี deep watcher); ล้างฟอร์มใน callback `save(() => ...)` เพื่อไม่ให้ข้อมูลที่พิมพ์หายตอน 409
 - clone state ด้วย JSON เท่านั้น — `structuredClone` ใช้กับ reactive proxy ของ Vue ไม่ได้
+- กฎสิทธิ์อยู่ใน `applyDrawCommand(draw, command, actor)`: reset / `settings` / `closed` = Admin (โยน `DrawForbiddenError` → 403), งวด `closed` ห้ามแก้ `bets` (TypeError → 400); `createdBy` ประทับจาก actor เสมอ
+- `editDraw` เขียน UPDATE draw + audit + เก็บประวัติ (ตอน reset) ใน `db.batch()` เดียว; statement รองมีเงื่อนไข `write_token` ให้มีผลเฉพาะเมื่อ UPDATE ชนะ lock — เพิ่ม statement ใหม่ต้องใช้ `guarded()` แบบเดียวกัน
+- อ่าน state จาก D1 ผ่าน `normalizeDraw()` เสมอ (งวดเก่าอาจไม่มี field ใหม่)
 
 ## Auth / สิทธิ์
 

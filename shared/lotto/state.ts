@@ -3,6 +3,8 @@ import * as Engine from './engine.ts'
 export interface Layoff extends Engine.Wager {
   id: string
   isAutoCut?: boolean
+  /** Username that added the row; stamped by the server, never trusted from the client. */
+  createdBy?: string
 }
 
 export interface SavedBet extends Layoff {
@@ -18,14 +20,24 @@ export interface Draw {
   result4: string
   winTop: string
   winBottom: string
+  /** Betting closed: bets can no longer be added or removed. */
+  closed: boolean
 }
+
+export interface DrawActor {
+  username: string
+  role: 'admin' | 'user'
+}
+
+/** Rule violation that maps to HTTP 403 (TypeError maps to 400). */
+export class DrawForbiddenError extends Error {}
 
 export interface DrawResponse {
   version: number
   draw: Draw
 }
 
-const fields = ['drawName', 'settings', 'result4', 'winTop', 'winBottom'] as const
+const fields = ['drawName', 'settings', 'result4', 'winTop', 'winBottom', 'closed'] as const
 const collections = ['bets', 'layoffs'] as const
 const numberPattern = /^\d{2}$/
 const today = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Vientiane' }).format()
@@ -38,8 +50,11 @@ const requireValid: (condition: unknown) => asserts condition = (condition) => {
 }
 
 export const initialDraw = (settings = Engine.DEFAULT_SETTINGS): Draw => {
-  return { drawName: today(), settings: structuredClone(settings), bets: [], layoffs: [], result4: '', winTop: '', winBottom: '' }
+  return { drawName: today(), settings: structuredClone(settings), bets: [], layoffs: [], result4: '', winTop: '', winBottom: '', closed: false }
 }
+
+/** Fills fields added after a draw was stored (older rows have no `closed`). */
+export const normalizeDraw = (draw: Draw): Draw => ({ ...draw, closed: draw.closed === true })
 
 export const drawPatch = (previous: Draw, next: Draw) => {
   const patch: Record<string, unknown> = {}
@@ -86,7 +101,7 @@ const parseBet = (row: unknown): SavedBet => {
   return { ...layoff, customer, createdAt }
 }
 
-const applyRows = <T extends Layoff>(rows: T[], change: unknown, parseRow: (row: unknown) => T) => {
+const applyRows = <T extends Layoff>(rows: T[], change: unknown, parseRow: (row: unknown) => T, createdBy?: string) => {
   requireValid(record(change) && Array.isArray(change.add) && Array.isArray(change.remove))
   requireValid(change.remove.every(validId))
   const remove = new Set(change.remove)
@@ -94,6 +109,7 @@ const applyRows = <T extends Layoff>(rows: T[], change: unknown, parseRow: (row:
   const ids = new Set(remaining.map(row => row.id))
   for (const rawRow of change.add) {
     const row = parseRow(rawRow)
+    if (createdBy) row.createdBy = createdBy
     requireValid(!ids.has(row.id))
     remaining.push(row)
     ids.add(row.id)
@@ -101,18 +117,35 @@ const applyRows = <T extends Layoff>(rows: T[], change: unknown, parseRow: (row:
   return remaining
 }
 
-export const applyDrawCommand = (draw: Draw, command: unknown): Draw => {
+const ADMIN_ONLY_FIELDS = ['settings', 'closed'] as const
+
+/**
+ * Applies a client command to the stored draw. When `actor` is given (server side),
+ * role and "betting closed" rules are enforced and added rows are stamped with the actor.
+ */
+export const applyDrawCommand = (draw: Draw, command: unknown, actor?: DrawActor): Draw => {
   requireValid(record(command))
-  if (command.type === 'reset') return initialDraw(draw.settings)
+  const isAdmin = !actor || actor.role === 'admin'
+  if (command.type === 'reset') {
+    if (!isAdmin) throw new DrawForbiddenError('เฉพาะผู้ดูแลเท่านั้นที่เริ่มงวดใหม่ได้')
+    return initialDraw(draw.settings)
+  }
   requireValid(command.type === 'patch' && record(command.patch))
   const { patch } = command
   requireValid(Object.keys(patch).every(key => [...fields, ...collections].some(field => key === field)))
+  if (!isAdmin && ADMIN_ONLY_FIELDS.some(field => field in patch)) {
+    throw new DrawForbiddenError('เฉพาะผู้ดูแลเท่านั้นที่แก้ตั้งค่างวดหรือเปิด/ปิดรับโพยได้')
+  }
   const next = { ...draw }
   if ('drawName' in patch) {
     requireValid(validText(patch.drawName, 120))
     next.drawName = patch.drawName
   }
   if ('settings' in patch) next.settings = validateSettings(patch.settings)
+  if ('closed' in patch) {
+    requireValid(typeof patch.closed === 'boolean')
+    next.closed = patch.closed
+  }
   const results = { result4: /^\d{0,4}$/, winTop: /^\d{0,2}$/, winBottom: /^\d{0,2}$/ }
   for (const key of ['result4', 'winTop', 'winBottom'] as const) {
     if (!(key in patch)) continue
@@ -120,7 +153,11 @@ export const applyDrawCommand = (draw: Draw, command: unknown): Draw => {
     requireValid(typeof value === 'string' && results[key].test(value))
     next[key] = value
   }
-  if ('bets' in patch) next.bets = applyRows(draw.bets, patch.bets, parseBet)
-  if ('layoffs' in patch) next.layoffs = applyRows(draw.layoffs, patch.layoffs, parseLayoff)
+  if ('bets' in patch) {
+    // Closing applies to the stored state: a patch that closes and edits bets together is rejected too.
+    if (draw.closed || next.closed) throw new TypeError('ปิดรับโพยแล้ว แก้ไขโพยไม่ได้')
+    next.bets = applyRows(draw.bets, patch.bets, parseBet, actor?.username)
+  }
+  if ('layoffs' in patch) next.layoffs = applyRows(draw.layoffs, patch.layoffs, parseLayoff, actor?.username)
   return next
 }

@@ -1,4 +1,13 @@
 <template>
+  <UAlert
+    v-if="!isAdmin"
+    class="mb-4 sm:mb-6"
+    color="neutral"
+    variant="subtle"
+    icon="i-lucide-eye"
+    title="ดูได้อย่างเดียว"
+    description="เฉพาะผู้ดูแล (Admin) เท่านั้นที่แก้อัตราจ่าย งบสู้ และเลขอั้นได้"
+  />
   <div class="grid items-start gap-4 sm:gap-6 xl:grid-cols-2">
     <UCard>
       <template #header>
@@ -12,6 +21,7 @@
             :min="0"
             :max="field.max"
             :step="field.step"
+            :disabled="!isAdmin"
             class="w-full"
             @update:model-value="value => setNumber(field.key, value, field.max)"
           />
@@ -25,7 +35,7 @@
         <p class="mt-0.5 text-xs text-muted sm:text-sm">ตั้งเลขที่จ่ายครึ่ง หรือปิดไม่รับแทง</p>
       </template>
       <div class="space-y-4">
-        <UForm ref="restrictForm" :schema="schema" :state="restrict" class="space-y-3">
+        <UForm v-if="isAdmin" ref="restrictForm" :schema="schema" :state="restrict" class="space-y-3">
           <div class="grid gap-3 sm:grid-cols-2">
             <UFormField label="เลข" name="number">
               <UInput v-model="restrict.number" maxlength="2" inputmode="numeric" placeholder="เช่น 29" class="w-full" />
@@ -41,7 +51,7 @@
           </div>
         </UForm>
 
-        <USeparator />
+        <USeparator v-if="isAdmin" />
 
         <div class="flex flex-wrap gap-2">
           <UBadge
@@ -52,7 +62,7 @@
             size="lg"
           >
             {{ tag.label }}
-            <UButton icon="i-lucide-x" size="xs" color="neutral" variant="link" :aria-label="`ปลดล็อก ${tag.number}`" class="p-0" @click="clearTag(tag.number)" />
+            <UButton v-if="isAdmin" icon="i-lucide-x" size="xs" color="neutral" variant="link" :aria-label="`ปลดล็อก ${tag.number}`" class="p-0" @click="clearTag(tag.number)" />
           </UBadge>
           <p v-if="!tags.length" class="text-sm text-muted">ยังไม่มีเลขอั้นหรือเลขปิดรับ</p>
         </div>
@@ -68,6 +78,7 @@ import { normalizeNumber } from '#shared/lotto/engine'
 import { applyRestriction, restrictionTags, type RestrictAction, type RestrictSide } from '~/lib/draw-view'
 
 const { draw, save } = useDraw()
+const { isAdmin } = useRole()
 
 type NumericSetting = 'rateTop' | 'rateBottom' | 'discountPercent' | 'layoffDiscountPercent' | 'maxBudgetTop' | 'maxBudgetBottom'
 const fields: { key: NumericSetting, label: string, help?: string, step: number, max?: number }[] = [

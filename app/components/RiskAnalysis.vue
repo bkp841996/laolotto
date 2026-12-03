@@ -85,6 +85,7 @@
       <template #net-cell="{ row }">{{ fmt(row.original.net) }}</template>
       <template #top-cell="{ row }">{{ fmt(row.original.top) }}</template>
       <template #bottom-cell="{ row }">{{ fmt(row.original.bottom) }}</template>
+      <template #slip-cell="{ row }"><CopySlipButton :draw="draw" :customer="row.original.name" /></template>
     </UTable>
   </UCard>
 </template>
@@ -138,7 +139,8 @@ const customerColumns: TableColumn<CustomerSummary>[] = [
   { accessorKey: 'gross', header: 'ยอดแทงรวม', meta: right },
   { accessorKey: 'net', header: 'หักส่วนลด (รับจริง)', meta: right },
   { accessorKey: 'top', header: 'บน', meta: right },
-  { accessorKey: 'bottom', header: 'ล่าง', meta: right }
+  { accessorKey: 'bottom', header: 'ล่าง', meta: right },
+  { id: 'slip', header: '', meta: { class: { td: 'text-right' } } }
 ]
 
 const heatColor: Record<HeatLevel, 'neutral' | 'success' | 'warning' | 'error'> = { empty: 'neutral', safe: 'success', warn: 'warning', danger: 'error' }

@@ -44,7 +44,7 @@ export const createPersistence = ({ state, signal, status, apply }: PersistenceO
       const details = await response.json().catch(() => ({}))
       const message = response.status === 401
         ? 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่'
-        : typeof details.message === 'string' && response.status === 400
+        : typeof details.message === 'string' && (response.status === 400 || response.status === 403)
           ? details.message
           : 'โหลดหรือบันทึกข้อมูลงวดไม่สำเร็จ'
       throw new RequestError(message, response.status)
@@ -55,6 +55,17 @@ export const createPersistence = ({ state, signal, status, apply }: PersistenceO
   const accept = (response: DrawResponse) => {
     version = response.version
     saved = response.draw
+  }
+
+  // The server stamps `createdBy` on rows it accepted; copy it onto the local rows
+  // without replacing local edits made while the request was in flight.
+  const copyStamps = () => {
+    for (const key of ['bets', 'layoffs'] as const) {
+      const stamps = new Map(saved[key].map(row => [row.id, row.createdBy]))
+      for (const row of state[key]) {
+        if (!row.createdBy && stamps.get(row.id)) row.createdBy = stamps.get(row.id)
+      }
+    }
   }
 
   const restore = () => {
@@ -104,6 +115,7 @@ export const createPersistence = ({ state, signal, status, apply }: PersistenceO
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ version, command })
         }))
+        copyStamps()
         afterSave?.()
         if (saving === 1) status('')
       } catch (error) {

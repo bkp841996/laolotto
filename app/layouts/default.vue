@@ -41,13 +41,16 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 const { user, clear } = useUserSession()
 const confirm = useConfirmDialog()
 
-const items: NavigationMenuItem[] = [
+const { isAdmin } = useRole()
+const items = computed<NavigationMenuItem[]>(() => [
   { label: 'ภาพรวม', type: 'label' },
   { label: 'แดชบอร์ด', icon: 'i-lucide-layout-dashboard', to: '/' },
   { label: 'ตั้งค่างวด', icon: 'i-lucide-sliders-horizontal', to: '/draw-settings' },
+  { label: 'ประวัติงวด', icon: 'i-lucide-history', to: '/history' },
   { label: 'ระบบ', type: 'label' },
+  ...(isAdmin.value ? [{ label: 'บันทึกการใช้งาน', icon: 'i-lucide-scroll-text', to: '/activity' }] : []),
   { label: 'ตั้งค่าระบบ', icon: 'i-lucide-settings', to: '/settings' }
-]
+])
 
 const initial = computed(() => (user.value?.username ?? '?').slice(0, 1).toUpperCase())
 

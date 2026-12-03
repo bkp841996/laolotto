@@ -1,6 +1,6 @@
 // Pure view helpers for the dashboard (no DOM, no Vue) so they can be unit-tested with node --test.
 import * as Engine from '../../shared/lotto/engine.ts'
-import type { SavedBet } from '../../shared/lotto/state.ts'
+import type { Draw, SavedBet } from '../../shared/lotto/state.ts'
 
 export const DEFAULT_CUSTOMER = 'ลูกค้าทั่วไป'
 
@@ -147,3 +147,36 @@ export const csvFileName = (drawName: string) => `lao-lotto-${(drawName || 'draw
 export const splitResult4 = (result4: string) => result4.length === 4 ? { winBottom: result4.slice(0, 2), winTop: result4.slice(2, 4) } : null
 
 export const digitsOnly = (value: string, max: number) => value.replace(/\D/g, '').slice(0, max)
+
+const customerKey = (name: string | undefined) => (name || '').trim() || DEFAULT_CUSTOMER
+
+/** Plain-text statement for one customer, ready to paste into LINE. */
+export const customerSlip = (draw: Draw, customer: string) => {
+  const name = customerKey(customer)
+  const bets = draw.bets.filter(b => customerKey(b.customer) === name)
+  const book = Engine.calculateBook(draw.bets, draw.settings, draw.layoffs)
+  const settlement = Engine.settleDraw(book, draw.winTop, draw.winBottom, draw.bets)
+  const discount = draw.settings.discountPercent
+  const gross = bets.reduce((sum, b) => sum + b.topAmount + b.bottomAmount, 0)
+  const net = gross * (1 - discount / 100)
+
+  const lines = [`สรุปยอด ${name} · งวด ${draw.drawName}`, ...bets.map(b => `${b.number} = ${fmt(b.topAmount)}×${fmt(b.bottomAmount)}`)]
+  lines.push(`ยอดแทง ${fmt(gross)} ฿${discount ? ` · ส่วนลด ${fmt(discount)}% · สุทธิ ${fmt(net)} ฿` : ''}`)
+
+  if (!settlement) {
+    lines.push(`สรุป: ลูกค้าจ่าย ${fmt(net)} ฿ (ยังไม่ออกผล)`)
+    return lines.join('\n')
+  }
+  const row = settlement.customerBreakdown.find(c => c.customer === name)
+  const winTop = row?.winTopPayout ?? 0
+  const winBottom = row?.winBottomPayout ?? 0
+  const win = winTop + winBottom
+  lines.push(`ผล: บน ${settlement.winTop || '-'} / ล่าง ${settlement.winBottom || '-'}`)
+  if (win > 0) {
+    const parts = [winTop > 0 ? `บน ${fmt(winTop)}` : '', winBottom > 0 ? `ล่าง ${fmt(winBottom)}` : ''].filter(Boolean).join(' / ')
+    lines.push(`ถูกรางวัล ${fmt(win)} ฿ (${parts})`)
+  }
+  const balance = net - win
+  lines.push(balance > 0 ? `สรุป: ลูกค้าจ่าย ${fmt(balance)} ฿` : balance < 0 ? `สรุป: เจ้ามือจ่าย ${fmt(-balance)} ฿` : 'สรุป: เสมอ ไม่มียอดค้าง')
+  return lines.join('\n')
+}

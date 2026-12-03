@@ -67,3 +67,25 @@ test('result helpers', () => {
   assert.equal(splitResult4('123'), null)
   assert.equal(digitsOnly('1a2b3', 2), '12')
 })
+
+test('customerSlip summarises bets, discount and who pays', async () => {
+  const { customerSlip } = await import('./draw-view.ts')
+  const draw = {
+    ...initialDraw(),
+    drawName: '02/12/2026',
+    settings: { ...initialDraw().settings, rateTop: 90, rateBottom: 90, discountPercent: 10 },
+    bets: [bet('a', '12', 20, 20, 'พี่เอ'), bet('b', '34', 50, 50, 'พี่เอ'), bet('c', '56', 10, 0, 'บี')]
+  }
+  const open = customerSlip(draw, 'พี่เอ')
+  assert.match(open, /^สรุปยอด พี่เอ · งวด 02\/12\/2026/)
+  assert.match(open, /12 = 20×20\n34 = 50×50/)
+  assert.match(open, /ยอดแทง 140 ฿ · ส่วนลด 10% · สุทธิ 126 ฿/)
+  assert.match(open, /ลูกค้าจ่าย 126 ฿ \(ยังไม่ออกผล\)/)
+
+  const won = customerSlip({ ...draw, winTop: '34', winBottom: '99' }, 'พี่เอ')
+  assert.match(won, /ถูกรางวัล 4,500 ฿ \(บน 4,500\)/)
+  assert.match(won, /เจ้ามือจ่าย 4,374 ฿/)
+
+  const lost = customerSlip({ ...draw, winTop: '00', winBottom: '99' }, 'บี')
+  assert.match(lost, /ลูกค้าจ่าย 9 ฿/)
+})

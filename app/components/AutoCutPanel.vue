@@ -13,18 +13,18 @@
     <div class="space-y-4">
       <div class="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_auto]">
         <UFormField label="เพดานจ่ายฝั่งบน" help="0 = เทียบยอดรับสุทธิ">
-          <UInputNumber :model-value="draw.settings.maxBudgetTop" :min="0" :step="500" class="w-full" @update:model-value="v => setBudget('maxBudgetTop', v)" />
+          <UInputNumber :model-value="draw.settings.maxBudgetTop" :min="0" :step="500" :disabled="!isAdmin" class="w-full" @update:model-value="v => setBudget('maxBudgetTop', v)" />
         </UFormField>
         <UFormField label="เพดานจ่ายฝั่งล่าง" help="0 = เทียบยอดรับสุทธิ">
-          <UInputNumber :model-value="draw.settings.maxBudgetBottom" :min="0" :step="500" class="w-full" @update:model-value="v => setBudget('maxBudgetBottom', v)" />
+          <UInputNumber :model-value="draw.settings.maxBudgetBottom" :min="0" :step="500" :disabled="!isAdmin" class="w-full" @update:model-value="v => setBudget('maxBudgetBottom', v)" />
         </UFormField>
         <UButton color="warning" icon="i-lucide-scissors" label="คัดตัวเกินเพดานออกทั้งหมด" class="justify-center sm:col-span-2 xl:col-span-1 xl:mt-6" :disabled="!plan.items.length" @click="cutAll" />
       </div>
 
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="text-xs text-muted">ตั้งเพดานด่วน (บน=ล่าง):</span>
-        <UButton size="xs" color="neutral" variant="soft" label="เทียบยอดรับสุทธิ (0)" @click="quickBudget(0)" />
-        <UButton v-for="amount in [3000, 5000, 10000, 20000]" :key="amount" size="xs" color="neutral" variant="soft" :label="`${fmt(amount)} ฿`" @click="quickBudget(amount)" />
+        <UButton size="xs" color="neutral" variant="soft" label="เทียบยอดรับสุทธิ (0)" :disabled="!isAdmin" @click="quickBudget(0)" />
+        <UButton v-for="amount in [3000, 5000, 10000, 20000]" :key="amount" size="xs" color="neutral" variant="soft" :label="`${fmt(amount)} ฿`" :disabled="!isAdmin" @click="quickBudget(amount)" />
       </div>
 
       <UAlert :color="summary.color" variant="subtle" :title="summary.title" :description="summary.description" />
@@ -61,6 +61,7 @@ import type { TableColumn } from '@nuxt/ui'
 import { fmt, fmtSigned, uid } from '~/lib/draw-view'
 
 const { draw, book, plan, slip, save } = useDraw()
+const { isAdmin } = useRole()
 const confirm = useConfirmDialog()
 const toast = useToast()
 

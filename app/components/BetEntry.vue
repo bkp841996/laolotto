@@ -4,8 +4,14 @@
       <h2 class="text-base font-semibold text-highlighted sm:text-lg">จัดการโพย</h2>
     </template>
     <UTabs :items="items" class="w-full" :ui="{ content: 'pt-4', leadingIcon: 'hidden sm:inline-flex' }">
-      <template #single><SingleBetEntry /></template>
-      <template #bulk><BulkBetEntry /></template>
+      <template #single>
+        <UAlert v-if="draw.closed" v-bind="closedAlert" />
+        <SingleBetEntry v-else />
+      </template>
+      <template #bulk>
+        <UAlert v-if="draw.closed" v-bind="closedAlert" />
+        <BulkBetEntry v-else />
+      </template>
       <template #layoff><LayoffEntry /></template>
     </UTabs>
   </UCard>
@@ -13,6 +19,15 @@
 
 <script setup lang="ts">
 import type { TabsItem } from '@nuxt/ui'
+
+const { draw } = useDraw()
+const closedAlert = {
+  color: 'warning' as const,
+  variant: 'subtle' as const,
+  icon: 'i-lucide-lock',
+  title: 'ปิดรับโพยแล้ว',
+  description: 'เพิ่มหรือลบโพยไม่ได้ ยังตัดส่งออกและใส่ผลรางวัลได้ตามปกติ'
+}
 
 const items: TabsItem[] = [
   { label: 'ทีละตัว', icon: 'i-lucide-pencil', slot: 'single' },

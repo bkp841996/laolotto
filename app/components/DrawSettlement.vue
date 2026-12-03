@@ -45,6 +45,7 @@
         <template #housePnlFromCustomer-cell="{ row }">
           <span :class="row.original.housePnlFromCustomer >= 0 ? 'text-success' : 'text-error'">{{ fmtSigned(row.original.housePnlFromCustomer) }}</span>
         </template>
+        <template #slip-cell="{ row }"><CopySlipButton :draw="draw" :customer="row.original.customer" /></template>
       </UTable>
     </div>
   </UCard>
@@ -81,6 +82,7 @@ const columns: TableColumn<Breakdown>[] = [
   { accessorKey: 'netPaidByCustomer', header: 'ยอดสุทธิที่เก็บได้', meta: right },
   { accessorKey: 'winTopPayout', header: 'ถูกรางวัลบน', meta: right },
   { accessorKey: 'winBottomPayout', header: 'ถูกรางวัลล่าง', meta: right },
-  { accessorKey: 'housePnlFromCustomer', header: 'เจ้ามือได้/เสีย', meta: right }
+  { accessorKey: 'housePnlFromCustomer', header: 'เจ้ามือได้/เสีย', meta: right },
+  { id: 'slip', header: '', meta: { class: { td: 'text-right' } } }
 ]
 </script>
