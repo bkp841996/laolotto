@@ -1,0 +1,58 @@
+// https://nuxt.com/docs/api/configuration/nuxt-config
+export default defineNuxtConfig({
+  modules: [
+    "@nuxt/eslint",
+    "@nuxt/image",
+    "@nuxt/ui",
+    "@nuxtjs/turnstile",
+    "nuxt-auth-utils",
+  ],
+  // Logged-in dashboard only: no SEO need, so render client-side.
+  ssr: false,
+  devtools: { enabled: true },
+  css: ["~/assets/main.css"],
+  colorMode: { preference: "light", fallback: "light" },
+  app: {
+    head: {
+      htmlAttrs: { lang: "th" },
+      title: "โปรแกรมคำนวณเจ้ามือหวยลาว (2 หลัก)",
+      meta: [
+        { name: "description", content: "จัดการโพยหวยลาว 2 ตัวบน–ล่าง คำนวณความเสี่ยง ตัดส่ง และสรุปผลได้ผลเสีย" },
+        { name: "theme-color", content: "#004dff" },
+        { property: "og:type", content: "website" },
+        { property: "og:title", content: "โปรแกรมคำนวณเจ้ามือหวยลาว" },
+        { property: "og:description", content: "จัดการโพย · คำนวณความเสี่ยง · ตัดส่ง · สรุปผล" },
+        // Relative URL works for most chat apps; set an absolute URL once the domain is final.
+        { property: "og:image", content: "/og-image.png" },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+      link: [
+        { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+        { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
+        { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+        { rel: "preconnect", href: "https://fonts.googleapis.com" },
+        {
+          rel: "preconnect",
+          href: "https://fonts.gstatic.com",
+          crossorigin: "",
+        },
+        {
+          rel: "stylesheet",
+          href: "https://fonts.googleapis.com/css2?family=K2D:wght@300;400;500;600;700;800&display=swap",
+        },
+      ],
+    },
+  },
+  compatibilityDate: "2025-07-15",
+  nitro: {
+    preset: "cloudflare_pages",
+  },
+  runtimeConfig: {
+    // Server-only: NUXT_ADMIN_USERNAME / NUXT_ADMIN_PASSWORD
+    admin: { username: "", password: "" },
+    turnstile: { secretKey: "" },
+    public: { turnstile: { siteKey: "" } },
+  },
+});

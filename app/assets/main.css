@@ -1,0 +1,45 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@theme {
+  --font-sans: 'K2D', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Brand colors (both modes) */
+:root {
+  --ui-primary: #004dff;
+  --ui-secondary: #43075d;
+  --ui-success: #00ab58;
+  --ui-error: #e5484d;
+  /* #fffb00 is unreadable on white, so light mode uses a darker amber */
+  --ui-warning: #d97706;
+  --ui-container: 75rem;
+}
+
+/* Dark mode: the navy palette from the original theme */
+.dark {
+  --ui-error: #ff6161;
+  --ui-warning: #fffb00;
+  --ui-bg: #0a0f24;
+  --ui-bg-muted: #121a3a;
+  --ui-bg-elevated: #18224a;
+  --ui-bg-accented: #27346b;
+  --ui-text: #ffffff;
+  --ui-text-dimmed: #6f7aa3;
+  --ui-text-muted: #a9b4d8;
+  --ui-text-toned: #d0d7f0;
+  --ui-text-highlighted: #ffffff;
+  --ui-border: #35448b;
+  --ui-border-muted: #26315f;
+  --ui-border-accented: #35448b;
+}
+
+/* K2D has a small x-height: 17px reads like 16px in most Thai fonts */
+html {
+  font-size: 106.25%;
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}
