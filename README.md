@@ -58,7 +58,7 @@ pnpm build && pnpm exec wrangler pages dev dist
    - `NUXT_APP_SECRET` — สุ่มด้วย `openssl rand -base64 32` (ใช้ seal session cookie)
    - `NUXT_PUBLIC_TURNSTILE_SITE_KEY`, `NUXT_TURNSTILE_SECRET_KEY` — จาก Turnstile widget
    - `NUXT_ADMIN_USERNAME`, `NUXT_ADMIN_PASSWORD` — บัญชี admin (ตั้งเป็น Secret) ล็อกอินได้โดยไม่ต้องมี user ใน D1
-   - `NODE_VERSION` = `22`
+   - `NODE_VERSION` = `22`, `PNPM_VERSION` = `10.33.2` (ต้องตรงกับ `packageManager` ใน `package.json` — ค่าเริ่มต้นของ Cloudflare เป็น pnpm 9 ซึ่ง install ไม่ผ่าน)
 
 เปลี่ยน `NUXT_APP_SECRET` เมื่อไหร่ ทุกคนจะโดน logout
 

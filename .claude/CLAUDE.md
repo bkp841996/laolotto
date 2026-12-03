@@ -1,0 +1,83 @@
+# lotto-luo — โปรแกรมคำนวณเจ้ามือหวยลาว 2 ตัว
+
+<!-- ตรวจทานล่าสุด: 2026-12-03 — แก้โครงสร้าง/คำสั่ง/ไฟล์เมื่อไหร่ ให้อัปเดตไฟล์นี้กับ README.md ไปพร้อมกัน -->
+
+Nuxt 4 (SPA, `ssr: false`) + Nitro server routes, deploy ที่ Cloudflare Pages (`nitro.preset: cloudflare_pages`), ฐานข้อมูล Cloudflare D1, UI ใช้ Nuxt UI v4 + Tailwind v4 ทั้งหมด
+persona / workflow (รอ "OK" ก่อนแก้โค้ด ฯลฯ) อยู่ใน CLAUDE.md ระดับ user แล้ว ไฟล์นี้เก็บเฉพาะเรื่องของโปรเจกต์
+
+## คำสั่ง
+
+- `pnpm dev` — http://localhost:3000 (Nitro จำลอง D1 ผ่าน wrangler เอง ข้อมูลอยู่ที่ `.wrangler/state/v3`)
+- `pnpm test` — `node --test` ทุกไฟล์ `*.test.ts` ที่ระบุใน `package.json` (เพิ่มไฟล์ test ใหม่ต้องเพิ่มใน script ด้วย)
+- `pnpm typecheck` — ใช้ `--checker golar` เพราะ TypeScript 7 ใช้กับ `vue-tsc` ไม่ได้
+- `pnpm lint` — **พังอยู่**: typescript-eslint ยังไม่รองรับ TS 7 (ไม่ใช่ปัญหาโค้ด) อย่าเสียเวลาแก้
+- `pnpm build` — output ที่ `dist/` (ใช้กับ Cloudflare Pages)
+- `pnpm db:migrate:local` / `pnpm db:migrate:remote` — apply migration
+- `pnpm user:create <user> <pass> [--user] [--remote]` — สร้างบัญชีจาก CLI (ค่าเริ่มต้น admin)
+- ทดสอบ build บน Worker จริง: `pnpm build && pnpm exec wrangler pages dev dist` (ต้องมี `.dev.vars`)
+
+ก่อนบอกว่าเสร็จ: `pnpm test` + `pnpm typecheck` ต้องผ่าน
+
+## โครงสร้าง
+
+- `shared/lotto/engine.ts` — คำนวณโพย/ความเสี่ยง/ผลรางวัล/คัดตัวเกินเพดาน (pure ใช้ทั้ง client + server)
+- `shared/lotto/state.ts` — type `Draw`, `drawPatch()`, `applyDrawCommand()` (validate คำสั่งแก้งวดฝั่ง server)
+- `server/utils/` — `db.ts` (`useDB(event)`), `draw.ts` (อ่าน/เขียนงวด), `auth.ts` (`requireAdmin`, `UserRow`), `totp.ts`, `safe-equal.ts` — export ในนี้ auto-import ให้ server routes
+- `server/api/` — `draw/` (งวด), `auth/` (login + 2fa), `users/` (Admin เท่านั้น), `me/password`
+- `app/composables/useDraw.ts` — state งวดแบบ reactive + computed (`book`, `plan`, `settlement`, `slip`) + `save()` / `startDrawSync()`
+- `app/lib/persistence.ts` — ส่ง patch + version ไป API, จัดการ 409
+- `app/lib/draw-view.ts` — ตรรกะหน้าจอแบบ pure (กรอง/เรียง/สรุป/CSV/เลขอั้น) มี test
+- `app/layouts/default.vue` — sidebar (`UDashboardGroup`) + เริ่ม sync งวด; หน้า `login.vue` ใช้ `layout: false`
+- หน้า: `/` แดชบอร์ด, `/draw-settings` ตั้งค่างวด, `/settings` ตั้งค่าระบบ (บัญชีผู้ใช้), `/login`
+- `migrations/000N_*.sql` — schema D1
+
+## ข้อมูลงวด (สำคัญ)
+
+- D1 เก็บงวดเดียวเป็น JSON แถวเดียว (`draw.id = 1`) พร้อม `version` กันเขียนทับ: client ส่ง `{ version, command }` → server ตอบ `409` ถ้า version ไม่ตรง
+- เพิ่ม field ใหม่ใน `Draw` ต้องแก้ทั้ง `initialDraw`, `fields`/`collections` และ validation ใน `applyDrawCommand` (`shared/lotto/state.ts`) ไม่งั้น server ปฏิเสธ
+- แก้ state ฝั่ง client แล้วต้องเรียก `save()` เอง (ไม่มี deep watcher); ล้างฟอร์มใน callback `save(() => ...)` เพื่อไม่ให้ข้อมูลที่พิมพ์หายตอน 409
+- clone state ด้วย JSON เท่านั้น — `structuredClone` ใช้กับ reactive proxy ของ Vue ไม่ได้
+
+## Auth / สิทธิ์
+
+- login 2 ขั้น: รหัสผ่าน + Turnstile → รหัส TOTP 6 หลัก ระหว่างรอรหัสเก็บ `secure.pendingUserId` ใน session (ไม่ส่งถึง browser)
+- 2FA บังคับทุกบัญชีใน D1; ผิดครบ 5 ครั้ง (นับใน D1 คอลัมน์ `totp_failures`) ต้อง login ใหม่
+- admin จาก env (`NUXT_ADMIN_USERNAME` / `NUXT_ADMIN_PASSWORD`) มี `user.id = 0`, ข้าม 2FA โดยตั้งใจ, ชนะ user ใน D1 ที่ชื่อเดียวกัน (ไม่สนตัวพิมพ์)
+- role: `admin` | `user` — API จัดการผู้ใช้ต้องเรียก `requireAdmin(event)`; API อื่นใช้ `requireUserSession(event)`
+- secret session คือ `NUXT_APP_SECRET` (nuxt-auth-utils รุ่นนี้ไม่ใช้ `NUXT_SESSION_PASSWORD` แล้ว)
+- เทียบรหัสจาก env ด้วย `safeEqual()` เสมอ ห้ามใช้ `===`
+
+## Database / migration
+
+- เพิ่ม migration เป็นไฟล์ใหม่ `migrations/000N_*.sql` เท่านั้น ห้ามแก้ไฟล์ที่ apply ไปแล้ว
+- หลังเพิ่ม: `pnpm db:migrate:local` และแจ้งผู้ใช้ให้รัน `pnpm db:migrate:remote` ก่อน deploy
+- `server/draw.test.ts` โหลด `0001_init.sql` ด้วย `node:sqlite` — ถ้าแก้ตาราง `draw` ต้องอัปเดต test นี้
+
+## Test
+
+- ไฟล์ที่ถูก import จาก test (`app/lib/draw-view.ts`, `server/utils/totp.ts`, `server/utils/safe-equal.ts`, `shared/lotto/*`) ต้อง pure: import แบบ relative พร้อม `.ts` ห้ามใช้ alias `#shared` / `~` หรือ auto-import ของ Nuxt
+- test ใช้ `node:assert` + `node:test` ไม่มี framework
+
+## UI conventions
+
+- ใช้ component ของ Nuxt UI ทั้งหมด (`UForm` + Zod, `UFormField`, `UInput`, `UInputNumber`, `UTable`, `UTabs`, `UModal` …) ห้ามเขียน HTML/CSS เองถ้ามี component แทนได้
+- ไฟล์ `.vue` เรียง `<template>` ก่อน `<script setup lang="ts">`
+- ข้อความ UI เป็นภาษาไทยทั้งหมด (เมนู: แดชบอร์ด / ตั้งค่างวด / ตั้งค่าระบบ)
+- ยืนยันการกระทำใช้ `useConfirmDialog()` (ปุ่ม ยกเลิก / ยืนยันหรือตกลง) แจ้งผลใช้ `useToast()` — ห้าม `confirm()` / `alert()`
+- อย่าเปิด modal จาก item ของ `UDropdownMenu` (ชนกันแล้วกดยืนยันเอง) ใช้ปุ่มตรงแทน
+- `useTemplateRef('x')` ต้องใช้ key คนละชื่อกับตัวแปรที่รับค่า ไม่งั้น ref เป็น null
+- สีใช้ token ของ Nuxt UI (`text-muted`, `bg-default`, `text-success` …) ธีมอยู่ที่ `app/assets/main.css` (`:root` = light, `.dark` = dark)
+- ปุ่ม/แท็บ/badge solid สีเข้มบังคับตัวขาวใน `app/app.config.ts` — เพิ่มสีใหม่ต้องเพิ่มที่นั่นด้วย
+- ฟอนต์ K2D, `html { font-size: 106.25% }` → breakpoint ของ Tailwind (rem) ใหญ่ขึ้นตาม (`lg` ≈ 1088px)
+- เช็ก responsive ที่ 390px / 820px / 1440px ทั้ง light และ dark
+
+## Env และไฟล์ลับ
+
+- ค่าที่ต้องมี (ดู `.env.example`): `NUXT_APP_SECRET`, `NUXT_PUBLIC_TURNSTILE_SITE_KEY`, `NUXT_TURNSTILE_SECRET_KEY`, `NUXT_ADMIN_USERNAME`, `NUXT_ADMIN_PASSWORD`
+- ตอน dev ใช้ Turnstile test key ใน `.env` (`1x00000000000000000000AA` / `1x0000000000000000000000000000000AA`)
+- ห้ามอ่าน/แสดงค่าใน `.env`, `.dev.vars` และห้าม commit ไฟล์พวกนี้ + `.wrangler/`
+- แก้ `.env` ระหว่าง `pnpm dev` → server รีสตาร์ทและหน้าเว็บ reload เอง
+
+## Deploy
+
+Cloudflare Pages ต่อกับ GitHub: build `pnpm build`, output `dist`, D1 binding `DB` จาก `wrangler.jsonc` (ต้องใส่ `database_id` จริง), ตั้ง env ข้างบนเป็น Secret + `NODE_VERSION=22` + `PNPM_VERSION=10.33.2` (ต้องตรงกับ `packageManager` ใน `package.json`; อัปเกรด pnpm ต้องแก้ทั้งสองที่) — ขั้นตอนเต็มอยู่ใน `README.md`

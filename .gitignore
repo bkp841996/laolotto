@@ -26,3 +26,19 @@ logs
 # Cloudflare
 .wrangler
 .dev.vars
+# Cloudflare: per-environment secrets (.dev.vars.preview etc.)
+.dev.vars.*
+
+# Claude Code: personal permissions / notes (not shared)
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Tool caches
+.eslintcache
+*.tsbuildinfo
+coverage
+
+# Editors / OS (keep recommended extensions shareable)
+.vscode/*
+!.vscode/extensions.json
+Thumbs.db
