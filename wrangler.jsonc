@@ -1,14 +1,18 @@
 {
-  "name": "lotto-luo",
+  // Cloudflare Workers (Workers Builds runs `pnpm run build` then `npx wrangler deploy`).
+  // Nitro (preset cloudflare_module) merges this file into .output/server/wrangler.json,
+  // adding `main` and `assets`, and points wrangler at it via .wrangler/deploy/config.json.
+  // `name` must match the Worker name in the Cloudflare dashboard.
+  "name": "laolotto",
   "compatibility_date": "2026-01-01",
   "compatibility_flags": ["nodejs_compat"],
-  "pages_build_output_dir": "dist",
+  // Keep variables set in the dashboard when deploying from the CLI.
+  "keep_vars": true,
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "lotto-luo",
-      // Replace with the id printed by `wrangler d1 create lotto-luo`
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "4bb06802-7468-47ab-9586-cf5656f098ee",
       "migrations_dir": "migrations"
     }
   ]

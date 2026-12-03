@@ -2,7 +2,7 @@
 
 <!-- ตรวจทานล่าสุด: 2026-12-03 — แก้โครงสร้าง/คำสั่ง/ไฟล์เมื่อไหร่ ให้อัปเดตไฟล์นี้กับ README.md ไปพร้อมกัน -->
 
-Nuxt 4 (SPA, `ssr: false`) + Nitro server routes, deploy ที่ Cloudflare Pages (`nitro.preset: cloudflare_pages`), ฐานข้อมูล Cloudflare D1, UI ใช้ Nuxt UI v4 + Tailwind v4 ทั้งหมด
+Nuxt 4 (SPA, `ssr: false`) + Nitro server routes, deploy ที่ Cloudflare Workers (`nitro.preset: cloudflare_module`), ฐานข้อมูล Cloudflare D1, UI ใช้ Nuxt UI v4 + Tailwind v4 ทั้งหมด
 persona / workflow (รอ "OK" ก่อนแก้โค้ด ฯลฯ) อยู่ใน CLAUDE.md ระดับ user แล้ว ไฟล์นี้เก็บเฉพาะเรื่องของโปรเจกต์
 
 ## คำสั่ง
@@ -11,10 +11,10 @@ persona / workflow (รอ "OK" ก่อนแก้โค้ด ฯลฯ) อ
 - `pnpm test` — `node --test` ทุกไฟล์ `*.test.ts` ที่ระบุใน `package.json` (เพิ่มไฟล์ test ใหม่ต้องเพิ่มใน script ด้วย)
 - `pnpm typecheck` — ใช้ `--checker golar` เพราะ TypeScript 7 ใช้กับ `vue-tsc` ไม่ได้
 - `pnpm lint` — **พังอยู่**: typescript-eslint ยังไม่รองรับ TS 7 (ไม่ใช่ปัญหาโค้ด) อย่าเสียเวลาแก้
-- `pnpm build` — output ที่ `dist/` (ใช้กับ Cloudflare Pages)
+- `pnpm build` — output ที่ `.output/` + สร้าง `.output/server/wrangler.json` และ `.wrangler/deploy/config.json` (wrangler ที่ root จะอ่านไฟล์นี้แทน `wrangler.jsonc`)
 - `pnpm db:migrate:local` / `pnpm db:migrate:remote` — apply migration
 - `pnpm user:create <user> <pass> [--user] [--remote]` — สร้างบัญชีจาก CLI (ค่าเริ่มต้น admin)
-- ทดสอบ build บน Worker จริง: `pnpm build && pnpm exec wrangler pages dev dist` (ต้องมี `.dev.vars`)
+- ทดสอบ build บน Worker จริง: `pnpm build && pnpm exec wrangler dev` (ต้องมี `.dev.vars`); เช็ก deploy: `pnpm exec wrangler deploy --dry-run`
 
 ก่อนบอกว่าเสร็จ: `pnpm test` + `pnpm typecheck` ต้องผ่าน
 
@@ -80,4 +80,8 @@ persona / workflow (รอ "OK" ก่อนแก้โค้ด ฯลฯ) อ
 
 ## Deploy
 
-Cloudflare Pages ต่อกับ GitHub: build `pnpm build`, output `dist`, D1 binding `DB` จาก `wrangler.jsonc` (ต้องใส่ `database_id` จริง), ตั้ง env ข้างบนเป็น Secret + `NODE_VERSION=22` + `PNPM_VERSION=10.33.2` (ต้องตรงกับ `packageManager` ใน `package.json`; อัปเกรด pnpm ต้องแก้ทั้งสองที่) — ขั้นตอนเต็มอยู่ใน `README.md`
+Cloudflare Workers Builds ต่อกับ GitHub repo `bkp841996/laolotto`: build `pnpm run build`, deploy `npx wrangler deploy`, Worker ชื่อ `laolotto` (ต้องตรงกับ `name` ใน `wrangler.jsonc`), D1 binding `DB`
+- build variables: `NODE_VERSION=22` + `PNPM_VERSION=10.33.2` (ต้องตรงกับ `packageManager` ใน `package.json`; อัปเกรด pnpm ต้องแก้ทั้งสองที่)
+- runtime secrets ตั้งใน Dashboard; `keep_vars: true` กัน deploy ลบตัวแปร
+- deploy ไม่รัน migration — เพิ่มไฟล์ใน `migrations/` แล้วต้องรัน `pnpm db:migrate:remote` (ต้อง `wrangler login`)
+- ขั้นตอนเต็มอยู่ใน `README.md`

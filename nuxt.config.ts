@@ -47,7 +47,9 @@ export default defineNuxtConfig({
   },
   compatibilityDate: "2025-07-15",
   nitro: {
-    preset: "cloudflare_pages",
+    preset: "cloudflare_module",
+    // Generate .output/server/wrangler.json so `npx wrangler deploy` works from the repo root.
+    cloudflare: { deployConfig: true, nodeCompat: true },
   },
   runtimeConfig: {
     // Server-only: NUXT_ADMIN_USERNAME / NUXT_ADMIN_PASSWORD

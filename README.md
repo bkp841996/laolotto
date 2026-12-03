@@ -1,6 +1,6 @@
 # Lotto Luo
 
-แดชบอร์ดเจ้ามือหวยลาว 2 ตัว (port มาจาก `lao-lotto`) — Nuxt 4 + Nitro repo เดียว, เก็บข้อมูลใน Cloudflare D1, มีระบบล็อกอิน (username/password + Turnstile), deploy บน Cloudflare Pages
+แดชบอร์ดเจ้ามือหวยลาว 2 ตัว (port มาจาก `lao-lotto`) — Nuxt 4 + Nitro repo เดียว, เก็บข้อมูลใน Cloudflare D1, มีระบบล็อกอิน (username/password + Turnstile), deploy บน Cloudflare Workers
 
 ## โครงสร้าง
 
@@ -32,33 +32,37 @@ pnpm dev                              # http://localhost:3000
 ทดสอบ build จริงบน Worker runtime: สร้าง `.dev.vars` (ดูตัวแปรจาก `.env.example`) แล้วรัน
 
 ```bash
-pnpm build && pnpm exec wrangler pages dev dist
+pnpm build && pnpm exec wrangler dev   # อ่าน config ที่ Nitro สร้างไว้ใน .output/server/wrangler.json
 ```
 
 คำสั่งอื่น: `pnpm test` (engine + กันเขียนทับ), `pnpm typecheck`
 
-## ขึ้น Cloudflare Pages
+## ขึ้น Cloudflare Workers
 
-1. สร้างฐานข้อมูล แล้วเอา `database_id` ที่ได้ไปใส่ใน `wrangler.jsonc`
+โปรเจกต์ใช้ Nitro preset `cloudflare_module` — ตอน build Nitro รวม `wrangler.jsonc` เข้ากับ `main` + `assets` เป็น `.output/server/wrangler.json` และชี้ wrangler ไปหาไฟล์นั้น (`.wrangler/deploy/config.json`) จึงรัน `npx wrangler deploy` ที่ root ได้เลย
+
+1. สร้างฐานข้อมูล แล้วเอา `database_id` ใส่ใน `wrangler.jsonc` (ตอนนี้ใส่แล้ว)
    ```bash
    pnpm exec wrangler login
    pnpm exec wrangler d1 create lotto-luo
    ```
-2. สร้างตาราง + user บน production
+2. สร้างตารางบน D1 จริง — **ต้องรันทุกครั้งที่มีไฟล์ใหม่ใน `migrations/`** (deploy ไม่ได้รันให้)
    ```bash
    pnpm db:migrate:remote
    pnpm user:create somchai 'รหัสผ่านยาวๆ' --remote   # ไม่บังคับ ถ้าใช้แค่ admin จาก env
    ```
-3. สร้าง Turnstile widget ใน Cloudflare Dashboard ใส่ domain ของ Pages (เช่น `lotto-luo.pages.dev`)
-4. Push repo ขึ้น GitHub → Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git
-   - Build command: `pnpm build`
-   - Build output directory: `dist`
+3. สร้าง Turnstile widget ใน Cloudflare Dashboard ใส่ domain ของ Worker (เช่น `laolotto.<account>.workers.dev`)
+4. Cloudflare Dashboard → Workers & Pages → Create → Import a repository (GitHub)
+   - ชื่อ Worker ต้องตรงกับ `name` ใน `wrangler.jsonc` (`laolotto`)
+   - Build command: `pnpm run build` · Deploy command: `npx wrangler deploy`
    - D1 binding `DB` อ่านจาก `wrangler.jsonc` ให้เอง
-5. ตั้ง Environment variables (Settings → Variables and Secrets) แล้ว redeploy
-   - `NUXT_APP_SECRET` — สุ่มด้วย `openssl rand -base64 32` (ใช้ seal session cookie)
-   - `NUXT_PUBLIC_TURNSTILE_SITE_KEY`, `NUXT_TURNSTILE_SECRET_KEY` — จาก Turnstile widget
-   - `NUXT_ADMIN_USERNAME`, `NUXT_ADMIN_PASSWORD` — บัญชี admin (ตั้งเป็น Secret) ล็อกอินได้โดยไม่ต้องมี user ใน D1
-   - `NODE_VERSION` = `22`, `PNPM_VERSION` = `10.33.2` (ต้องตรงกับ `packageManager` ใน `package.json` — ค่าเริ่มต้นของ Cloudflare เป็น pnpm 9 ซึ่ง install ไม่ผ่าน)
+5. ตั้งค่าแล้ว redeploy
+   - **Build variables:** `NODE_VERSION` = `22`, `PNPM_VERSION` = `10.33.2` (ต้องตรงกับ `packageManager` ใน `package.json` — ค่าเริ่มต้นของ Cloudflare เป็น pnpm 9 ซึ่ง install ไม่ผ่าน)
+   - **Variables and Secrets (runtime):**
+     - `NUXT_APP_SECRET` — สุ่มด้วย `openssl rand -base64 32` (ใช้ seal session cookie)
+     - `NUXT_PUBLIC_TURNSTILE_SITE_KEY`, `NUXT_TURNSTILE_SECRET_KEY` — จาก Turnstile widget
+     - `NUXT_ADMIN_USERNAME`, `NUXT_ADMIN_PASSWORD` — บัญชี admin ล็อกอินได้โดยไม่ต้องมี user ใน D1
+   - `wrangler.jsonc` ตั้ง `keep_vars: true` ไว้ deploy จะไม่ลบตัวแปรที่ตั้งใน Dashboard
 
 เปลี่ยน `NUXT_APP_SECRET` เมื่อไหร่ ทุกคนจะโดน logout
 
