@@ -21,7 +21,8 @@ export default defineEventHandler(async (event) => {
   const admin = useRuntimeConfig(event).admin
   if (admin.username && admin.password && username.toLowerCase() === admin.username.toLowerCase()) {
     if (!(await safeEqual(password, admin.password))) throw invalid()
-    await replaceUserSession(event, { user: { id: 0, username: admin.username, role: 'admin' } })
+    await replaceUserSession(event, { user: envAdminUser(admin.username) })
+    await writeAudit(event, admin.username, 'auth.login', 'เข้าสู่ระบบ (ผู้ดูแลจาก env)').run()
     return { step: 'done' as const }
   }
 
@@ -29,7 +30,7 @@ export default defineEventHandler(async (event) => {
     .prepare('SELECT * FROM users WHERE username = ?')
     .bind(username)
     .first<UserRow>()
-  if (!user || !(await verifyPassword(user.password_hash, password))) throw invalid()
+  if (!(await verifyPasswordFor(user, password)) || !user) throw invalid()
 
   // Password OK: hold the user in a server-only pending state until the 2FA code is verified.
   await replaceUserSession(event, { secure: { pendingUserId: user.id, pendingUntil: Date.now() + PENDING_MS } })

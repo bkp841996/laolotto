@@ -51,7 +51,23 @@ export default defineNuxtConfig({
     // Generate .output/server/wrangler.json so `npx wrangler deploy` works from the repo root.
     cloudflare: { deployConfig: true, nodeCompat: true },
   },
+  routeRules: {
+    // Applied to Worker responses and written to _headers for static assets.
+    "/**": {
+      headers: {
+        "X-Frame-Options": "DENY",
+        "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+      },
+    },
+    "/api/**": { headers: { "Cache-Control": "no-store" } },
+  },
   runtimeConfig: {
+    // Sessions expire after 12 hours (without maxAge the sealed cookie never expires).
+    session: { maxAge: 60 * 60 * 12 },
     // Server-only: NUXT_ADMIN_USERNAME / NUXT_ADMIN_PASSWORD
     admin: { username: "", password: "" },
     turnstile: { secretKey: "" },

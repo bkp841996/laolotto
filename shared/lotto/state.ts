@@ -41,7 +41,9 @@ const fields = ['drawName', 'settings', 'result4', 'winTop', 'winBottom', 'close
 const collections = ['bets', 'layoffs'] as const
 const numberPattern = /^\d{2}$/
 const today = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Vientiane' }).format()
-const validMoney = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
+/** Upper bound for any amount or rate: keeps sums finite and blocks absurd inputs. */
+export const MAX_AMOUNT = 1_000_000_000
+const validMoney = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= MAX_AMOUNT
 const validId = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{1,80}$/.test(value)
 const validText = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)

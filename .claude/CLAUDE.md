@@ -8,7 +8,8 @@ persona / workflow (รอ "OK" ก่อนแก้โค้ด ฯลฯ) อ
 ## คำสั่ง
 
 - `pnpm dev` — http://localhost:3000 (Nitro จำลอง D1 ผ่าน wrangler เอง ข้อมูลอยู่ที่ `.wrangler/state/v3`)
-- `pnpm test` — `node --test` ทุกไฟล์ `*.test.ts` ที่ระบุใน `package.json` (เพิ่มไฟล์ test ใหม่ต้องเพิ่มใน script ด้วย)
+- `pnpm test` — unit test (`node --test` ตามรายชื่อไฟล์ใน `package.json`; เพิ่มไฟล์ใหม่ต้องเพิ่มใน script ด้วย)
+- `pnpm test:e2e` — build แล้วรัน `e2e/api.e2e.test.ts` กับ `wrangler dev` + D1 ชั่วคราว (ยิง HTTP จริง ~10 วิ) — แก้ server/auth/สิทธิ์ ต้องเพิ่มกรณีในไฟล์นี้
 - `pnpm typecheck` — ใช้ `--checker golar` เพราะ TypeScript 7 ใช้กับ `vue-tsc` ไม่ได้
 - `pnpm lint` — **พังอยู่**: typescript-eslint ยังไม่รองรับ TS 7 (ไม่ใช่ปัญหาโค้ด) อย่าเสียเวลาแก้
 - `pnpm build` — output ที่ `.output/` + สร้าง `.output/server/wrangler.json` และ `.wrangler/deploy/config.json` (wrangler ที่ root จะอ่านไฟล์นี้แทน `wrangler.jsonc`)
@@ -16,7 +17,7 @@ persona / workflow (รอ "OK" ก่อนแก้โค้ด ฯลฯ) อ
 - `pnpm user:create <user> <pass> [--user] [--remote]` — สร้างบัญชีจาก CLI (ค่าเริ่มต้น admin)
 - ทดสอบ build บน Worker จริง: `pnpm build && pnpm exec wrangler dev` (ต้องมี `.dev.vars`); เช็ก deploy: `pnpm exec wrangler deploy --dry-run`
 
-ก่อนบอกว่าเสร็จ: `pnpm test` + `pnpm typecheck` ต้องผ่าน
+ก่อนบอกว่าเสร็จ: `pnpm test` + `pnpm typecheck` ต้องผ่าน (แตะ server → `pnpm test:e2e` ด้วย)
 
 ## โครงสร้าง
 
@@ -47,7 +48,10 @@ persona / workflow (รอ "OK" ก่อนแก้โค้ด ฯลฯ) อ
 - login 2 ขั้น: รหัสผ่าน + Turnstile → รหัส TOTP 6 หลัก ระหว่างรอรหัสเก็บ `secure.pendingUserId` ใน session (ไม่ส่งถึง browser)
 - 2FA บังคับทุกบัญชีใน D1; ผิดครบ 5 ครั้ง (นับใน D1 คอลัมน์ `totp_failures`) ต้อง login ใหม่
 - admin จาก env (`NUXT_ADMIN_USERNAME` / `NUXT_ADMIN_PASSWORD`) มี `user.id = 0`, ข้าม 2FA โดยตั้งใจ, ชนะ user ใน D1 ที่ชื่อเดียวกัน (ไม่สนตัวพิมพ์)
-- role: `admin` | `user` — API จัดการผู้ใช้ต้องเรียก `requireAdmin(event)`; API อื่นใช้ `requireUserSession(event)`
+- `server/middleware/session-guard.ts` ตรวจ session ทุก `/api/**` กับ D1 (`token_version`, role, `must_change_password`) — ถูกลบ/เปลี่ยนรหัส/รีเซ็ต 2FA = 401 ทันที; ต้องเปลี่ยนรหัส = 403 ยกเว้น `/api/me/password`
+- ใน route ใช้ `requireAuthUser(event)` / `requireAdmin(event)` (ได้ user สดจาก D1) ห้ามเชื่อ `session.user.role` จาก cookie
+- การกระทำที่ทำให้ session เดิมต้องหมดอายุ → `token_version = token_version + 1`; การกระทำเรื่องบัญชีต้อง `writeAudit()` ใน batch เดียวกัน
+- รหัส TOTP ใช้ครั้งเดียว (`totp_last_step`); ตรวจรหัสผ่านผ่าน `verifyPasswordFor()` (กันเดาชื่อผู้ใช้จากเวลา)
 - secret session คือ `NUXT_APP_SECRET` (nuxt-auth-utils รุ่นนี้ไม่ใช้ `NUXT_SESSION_PASSWORD` แล้ว)
 - เทียบรหัสจาก env ด้วย `safeEqual()` เสมอ ห้ามใช้ `===`
 

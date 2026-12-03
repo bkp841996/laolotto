@@ -20,7 +20,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ status: 401, message: 'กรุณาเข้าสู่ระบบใหม่' })
   }
 
-  if (!(await verifyTotp(user.totp_secret, parsed.data.code))) {
+  const step = await verifyTotp(user.totp_secret, parsed.data.code)
+  // A code is valid once: reject steps at or before the last accepted one (replay).
+  if (step === null || step <= user.totp_last_step) {
     // Counter lives in D1 (a sealed cookie could be replayed). Every MAX_FAILURES misses
     // force a fresh password + Turnstile round, which throttles brute force.
     const failures = user.totp_failures + 1
@@ -32,7 +34,10 @@ export default defineEventHandler(async (event) => {
     throw createError({ status: 400, message: 'รหัสยืนยันไม่ถูกต้อง' })
   }
 
-  await useDB(event).prepare('UPDATE users SET totp_enabled = 1, totp_failures = 0 WHERE id = ?').bind(user.id).run()
-  await replaceUserSession(event, { user: { id: user.id, username: user.username, role: user.role } })
-  return { ok: true }
+  await useDB(event).batch([
+    useDB(event).prepare('UPDATE users SET totp_enabled = 1, totp_failures = 0, totp_last_step = ? WHERE id = ?').bind(step, user.id),
+    writeAudit(event, user.username, 'auth.login', user.totp_enabled ? 'เข้าสู่ระบบ' : 'เข้าสู่ระบบ + ตั้งค่า 2FA ครั้งแรก')
+  ])
+  await replaceUserSession(event, { user: sessionUserFrom(user) })
+  return { ok: true, mustChangePassword: Boolean(user.must_change_password) }
 })

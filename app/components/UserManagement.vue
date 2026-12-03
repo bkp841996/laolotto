@@ -21,9 +21,11 @@
           <UBadge :color="row.original.totpEnabled ? 'success' : 'warning'" variant="subtle" :icon="row.original.totpEnabled ? 'i-lucide-shield-check' : 'i-lucide-shield-alert'">
             {{ row.original.totpEnabled ? 'เปิดใช้งานแล้ว' : 'รอตั้งค่าครั้งแรก' }}
           </UBadge>
+          <UBadge v-if="row.original.mustChangePassword" class="ml-1" color="neutral" variant="outline" icon="i-lucide-key-round">รอเปลี่ยนรหัส</UBadge>
         </template>
         <template #actions-cell="{ row }">
           <div class="flex justify-end gap-1">
+            <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-key-round" label="รีเซ็ตรหัสผ่าน" :disabled="row.original.id === me?.id" @click="resetPassword(row.original)" />
             <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-rotate-ccw" label="รีเซ็ต 2FA" :disabled="!row.original.totpEnabled" @click="reset2fa(row.original)" />
             <UButton size="xs" color="error" variant="outline" icon="i-lucide-trash-2" label="ลบ" :disabled="row.original.id === me?.id" @click="remove(row.original)" />
           </div>
@@ -34,7 +36,7 @@
     <UCard>
       <template #header>
         <h2 class="text-base font-semibold text-highlighted sm:text-lg">เพิ่มบัญชีผู้ใช้งาน</h2>
-        <p class="mt-0.5 text-xs text-muted sm:text-sm">ผู้ใช้ใหม่จะต้องตั้งค่า 2FA ตอนเข้าสู่ระบบครั้งแรก</p>
+        <p class="mt-0.5 text-xs text-muted sm:text-sm">ผู้ใช้ใหม่ต้องตั้งค่า 2FA และเปลี่ยนรหัสผ่านตอนเข้าสู่ระบบครั้งแรก</p>
       </template>
       <UForm :schema="schema" :state="form" class="space-y-4" @submit="add">
         <div class="grid gap-4 sm:grid-cols-2">
@@ -71,6 +73,7 @@ interface UserItem {
   username: string
   role: 'admin' | 'user'
   totpEnabled: boolean
+  mustChangePassword: boolean
   createdAt: number
 }
 
@@ -104,17 +107,39 @@ const saving = ref(false)
 
 const errorMessage = (e: unknown) => e instanceof FetchError && typeof e.data?.message === 'string' ? e.data.message : 'ทำรายการไม่สำเร็จ'
 
-const randomPassword = () => {
+const generatePassword = () => {
+  // 56 symbols; rejection-free modulo bias is negligible for 32-bit values.
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
-  form.password = Array.from(crypto.getRandomValues(new Uint32Array(14)), n => chars[n % chars.length]).join('')
+  return Array.from(crypto.getRandomValues(new Uint32Array(14)), n => chars[n % chars.length]).join('')
+}
+
+const randomPassword = () => {
+  form.password = generatePassword()
   showPassword.value = true
+}
+
+const resetPassword = async (target: UserItem) => {
+  const password = generatePassword()
+  if (!await confirm({
+    title: `ตั้งรหัสผ่านชั่วคราวให้ ${target.username}?`,
+    description: `รหัสชั่วคราว: ${password} — ผู้ใช้จะถูกออกจากระบบทุกเครื่อง และต้องเปลี่ยนรหัสตอนเข้าสู่ระบบครั้งถัดไป (คัดลอกรหัสให้ผู้ใช้ทางช่องทางส่วนตัว)`,
+    confirmLabel: 'ตั้งรหัสชั่วคราว'
+  })) return
+  try {
+    await $fetch(`/api/users/${target.id}/reset-password`, { method: 'POST', body: { password } })
+    await navigator.clipboard.writeText(password).catch(() => {})
+    toast.add({ title: `ตั้งรหัสชั่วคราวให้ ${target.username} แล้ว`, description: `คัดลอกรหัสแล้ว: ${password}`, color: 'success', icon: 'i-lucide-check', duration: 15000 })
+    await refresh()
+  } catch (e) {
+    toast.add({ title: errorMessage(e), color: 'error' })
+  }
 }
 
 const add = async ({ data }: FormSubmitEvent<Schema>) => {
   saving.value = true
   try {
     await $fetch('/api/users', { method: 'POST', body: data })
-    toast.add({ title: `เพิ่ม ${data.username} แล้ว`, description: 'แจ้งรหัสผ่านให้ผู้ใช้ แล้วให้ตั้ง 2FA ตอนเข้าสู่ระบบครั้งแรก', color: 'success', icon: 'i-lucide-check' })
+    toast.add({ title: `เพิ่ม ${data.username} แล้ว`, description: 'แจ้งรหัสผ่านให้ผู้ใช้ทางช่องทางส่วนตัว — ครั้งแรกต้องตั้ง 2FA และเปลี่ยนรหัสผ่าน', color: 'success', icon: 'i-lucide-check' })
     Object.assign(form, { username: '', password: '', role: 'user' })
     showPassword.value = false
     await refresh()
@@ -126,7 +151,7 @@ const add = async ({ data }: FormSubmitEvent<Schema>) => {
 }
 
 const reset2fa = async (target: UserItem) => {
-  if (!await confirm({ title: 'รีเซ็ต 2FA?', description: `${target.username} จะต้องสแกน QR ตั้งค่าใหม่ตอนเข้าสู่ระบบครั้งถัดไป`, confirmLabel: 'รีเซ็ต' })) return
+  if (!await confirm({ title: 'รีเซ็ต 2FA?', description: `${target.username} จะถูกออกจากระบบทุกเครื่อง และต้องสแกน QR ตั้งค่าใหม่ตอนเข้าสู่ระบบครั้งถัดไป`, confirmLabel: 'รีเซ็ต' })) return
   try {
     await $fetch(`/api/users/${target.id}/reset-2fa`, { method: 'POST' })
     toast.add({ title: `รีเซ็ต 2FA ของ ${target.username} แล้ว`, color: 'success' })

@@ -1,5 +1,5 @@
 export default defineEventHandler(async (event) => {
-  const { user: me } = await requireAdmin(event)
+  const me = await requireAdmin(event)
   const id = Number(getRouterParam(event, 'id'))
   if (!Number.isSafeInteger(id) || id <= 0) throw createError({ status: 400, message: 'ไม่พบผู้ใช้' })
   if (id === me.id) throw createError({ status: 400, message: 'ลบบัญชีตัวเองไม่ได้' })
@@ -13,6 +13,10 @@ export default defineEventHandler(async (event) => {
       throw createError({ status: 400, message: 'ต้องมีผู้ดูแลอย่างน้อย 1 คน' })
     }
   }
-  await useDB(event).prepare('DELETE FROM users WHERE id = ?').bind(id).run()
+  // Deleting the row also ends the user's sessions (session-guard finds no row).
+  await useDB(event).batch([
+    useDB(event).prepare('DELETE FROM users WHERE id = ?').bind(id),
+    writeAudit(event, me.username, 'user.delete', `ลบผู้ใช้ ${target.username}`)
+  ])
   return { ok: true }
 })

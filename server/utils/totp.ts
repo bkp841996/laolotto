@@ -47,14 +47,17 @@ export const totpAt = async (secret: string, counter: number, digits = 6) => {
   return String(binary % 10 ** digits).padStart(digits, '0')
 }
 
-/** Accepts the current 30 s step and one step either side (clock drift). */
-export const verifyTotp = async (secret: string, code: string, now = Date.now()) => {
-  if (!/^\d{6}$/.test(code)) return false
+/**
+ * Accepts the current 30 s step and one step either side (clock drift).
+ * Returns the matched step so callers can reject reuse (step <= last accepted step), or null.
+ */
+export const verifyTotp = async (secret: string, code: string, now = Date.now()): Promise<number | null> => {
+  if (!/^\d{6}$/.test(code)) return null
   const step = Math.floor(now / 30_000)
   for (const drift of [0, -1, 1]) {
-    if (await totpAt(secret, step + drift) === code) return true
+    if (await totpAt(secret, step + drift) === code) return step + drift
   }
-  return false
+  return null
 }
 
 export const totpUri = (secret: string, account: string, issuer = 'Lotto Luo') =>

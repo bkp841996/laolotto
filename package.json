@@ -13,7 +13,8 @@
     "typecheck": "nuxt typecheck --checker golar",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
-    "user:create": "node scripts/create-user.ts"
+    "user:create": "node scripts/create-user.ts",
+    "test:e2e": "nuxt build && node --test --test-concurrency=1 e2e/api.e2e.test.ts"
   },
   "dependencies": {
     "@nuxt/eslint": "1.17.0",

@@ -14,10 +14,10 @@ test('matches RFC 6238 SHA-1 vectors (8 digits)', async () => {
 test('verify accepts current and adjacent steps only', async () => {
   const now = 1_700_000_000_000
   const step = Math.floor(now / 30_000)
-  assert.equal(await verifyTotp(rfcSecret, await totpAt(rfcSecret, step), now), true)
-  assert.equal(await verifyTotp(rfcSecret, await totpAt(rfcSecret, step - 1), now), true)
-  assert.equal(await verifyTotp(rfcSecret, await totpAt(rfcSecret, step + 2), now), false)
-  assert.equal(await verifyTotp(rfcSecret, '12345', now), false)
+  assert.equal(await verifyTotp(rfcSecret, await totpAt(rfcSecret, step), now), step)
+  assert.equal(await verifyTotp(rfcSecret, await totpAt(rfcSecret, step - 1), now), step - 1)
+  assert.equal(await verifyTotp(rfcSecret, await totpAt(rfcSecret, step + 2), now), null)
+  assert.equal(await verifyTotp(rfcSecret, '12345', now), null)
 })
 
 test('base32 round-trips and secrets are 32 chars', () => {

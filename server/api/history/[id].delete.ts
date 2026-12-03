@@ -1,5 +1,5 @@
 export default defineEventHandler(async (event) => {
-  const { user } = await requireAdmin(event)
+  const user = await requireAdmin(event)
   const id = Number(getRouterParam(event, 'id'))
   if (!Number.isSafeInteger(id) || id <= 0) throw createError({ status: 404, message: 'ไม่พบงวดนี้' })
   const row = await useDB(event).prepare('SELECT draw_name FROM draw_history WHERE id = ?').bind(id).first<{ draw_name: string }>()

@@ -35,7 +35,7 @@ pnpm dev                              # http://localhost:3000
 pnpm build && pnpm exec wrangler dev   # อ่าน config ที่ Nitro สร้างไว้ใน .output/server/wrangler.json
 ```
 
-คำสั่งอื่น: `pnpm test` (engine + กันเขียนทับ), `pnpm typecheck`
+คำสั่งอื่น: `pnpm test` (unit), `pnpm test:e2e` (build แล้วยิง API จริงบน workerd + D1 ชั่วคราว — ต้องมีอินเทอร์เน็ตเพราะ Turnstile test key ยังเรียก Cloudflare), `pnpm typecheck`
 
 ## ขึ้น Cloudflare Workers
 
@@ -72,7 +72,9 @@ pnpm build && pnpm exec wrangler dev   # อ่าน config ที่ Nitro ส
 - **User** คีย์/ลบโพย ตัดส่ง ใส่ผลรางวัล และดูประวัติงวดได้ (ตั้งค่างวดดูได้อย่างเดียว)
 - ทุกบัญชีใน D1 ต้องใช้ 2FA: login ครั้งแรกจะให้สแกน QR ด้วยแอป Authenticator แล้วใส่รหัส 6 หลัก ปิดเองไม่ได้
 - ทำมือถือหาย: ให้ Admin กด "รีเซ็ต 2FA" ผู้ใช้จะสแกน QR ใหม่ตอน login ครั้งถัดไป
-- ใส่รหัส 2FA ผิด 5 ครั้งต้องเริ่ม login ใหม่ (ผ่าน Turnstile อีกรอบ)
+- ใส่รหัส 2FA ผิด 5 ครั้งต้องเริ่ม login ใหม่ (ผ่าน Turnstile อีกรอบ) และรหัส 6 หลักแต่ละรหัสใช้ได้ครั้งเดียว
+- บัญชีที่ Admin สร้าง หรือถูก "รีเซ็ตรหัสผ่าน" ต้องตั้งรหัสใหม่ตอนเข้าใช้ครั้งแรก
+- session หมดอายุใน 12 ชั่วโมง และถูกตัดทันทีเมื่อ: ลบผู้ใช้, เปลี่ยน/รีเซ็ตรหัสผ่าน, รีเซ็ต 2FA (ทุก request ตรวจกับ D1 ผ่าน `server/middleware/session-guard.ts`)
 
 admin จาก env มีสิทธิ์ก่อน user ใน D1 ที่ชื่อเดียวกัน — เปลี่ยนรหัส admin = แก้ env แล้ว redeploy
 

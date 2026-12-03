@@ -11,7 +11,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-base font-semibold text-highlighted sm:text-lg">ใครทำอะไร เมื่อไหร่</h2>
-                <p class="mt-0.5 text-xs text-muted sm:text-sm">บันทึกการเพิ่ม/ลบโพย ตัดส่ง ผลรางวัล ตั้งค่า และการเริ่มงวดใหม่</p>
+                <p class="mt-0.5 text-xs text-muted sm:text-sm">บันทึกการเข้าสู่ระบบ จัดการผู้ใช้ เพิ่ม/ลบโพย ตัดส่ง ผลรางวัล ตั้งค่า และการเริ่มงวดใหม่</p>
               </div>
               <UInput v-model="filter" icon="i-lucide-search" placeholder="ค้นหาผู้ใช้ / เลข / รายละเอียด" size="sm" class="w-64" />
             </div>
@@ -58,7 +58,13 @@ const LABELS: Record<string, { label: string, color: Color }> = {
   'draw.close': { label: 'ปิดรับโพย', color: 'warning' },
   'draw.open': { label: 'เปิดรับโพย', color: 'success' },
   'draw.reset': { label: 'เริ่มงวดใหม่', color: 'error' },
-  'history.delete': { label: 'ลบประวัติงวด', color: 'error' }
+  'history.delete': { label: 'ลบประวัติงวด', color: 'error' },
+  'auth.login': { label: 'เข้าสู่ระบบ', color: 'neutral' },
+  'password.change': { label: 'เปลี่ยนรหัสผ่าน', color: 'info' },
+  'user.create': { label: 'เพิ่มผู้ใช้', color: 'success' },
+  'user.delete': { label: 'ลบผู้ใช้', color: 'error' },
+  'user.reset2fa': { label: 'รีเซ็ต 2FA', color: 'warning' },
+  'user.resetPassword': { label: 'รีเซ็ตรหัสผ่าน', color: 'warning' }
 }
 const labelOf = (action: string) => LABELS[action] ?? { label: action, color: 'neutral' as const }
 

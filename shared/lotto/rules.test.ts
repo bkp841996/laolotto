@@ -60,3 +60,12 @@ test('coalesced settings keep the first "before" value per label', async () => {
   assert.equal(mergeDetail('settings', 'เลขจ่ายครึ่ง: 29', 'เลขจ่ายครึ่ง: 29, 41'), 'เลขจ่ายครึ่ง: 29, 41')
   assert.equal(mergeDetail('result', 'ผล 1 · บน - · ล่าง -', 'ผล 12 · บน - · ล่าง -'), 'ผล 12 · บน - · ล่าง -')
 })
+
+test('amounts above MAX_AMOUNT are rejected (sums stay finite)', async () => {
+  const { MAX_AMOUNT } = await import('./state.ts')
+  const draw = initialDraw()
+  assert.equal(applyDrawCommand(draw, addBets({ ...bet('ok'), topAmount: MAX_AMOUNT })).bets.length, 1)
+  assert.throws(() => applyDrawCommand(draw, addBets({ ...bet('big'), topAmount: MAX_AMOUNT + 1 })), TypeError)
+  assert.throws(() => applyDrawCommand(draw, addBets({ ...bet('huge'), topAmount: 1e308 })), TypeError)
+  assert.throws(() => applyDrawCommand(draw, { type: 'patch', patch: { settings: { ...draw.settings, rateTop: 1e12 } } }), TypeError)
+})
