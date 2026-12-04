@@ -130,3 +130,28 @@ test('commands: validation, roles, closed draws, createdBy stamping', () => {
   assert.throws(() => applyThaiCommand(draw, { type: 'patch', patch: { settings: half } }, admin), TypeError, 'half numbers must match digits')
   assert.deepEqual(applyThaiCommand(next, { type: 'reset' }, admin).settings, draw.settings)
 })
+
+test('tod rule: exact match can be excluded (still pays permutations)', async () => {
+  const { normalizeThaiDraw } = await import('./state.ts')
+  const base = sample()
+  const exactOff = { ...base, settings: { ...base.settings, todIncludesExact: false } }
+  exactOff.bets = [bet('t', 'tod3', '123', 10)]
+  const hitExact = settleThaiDraw({ ...exactOff, results: { ...exactOff.results, first: '000123' } })!
+  assert.equal(hitExact.payoutByType.tod3, 0, 'exact match pays nothing when excluded')
+  const hitPerm = settleThaiDraw({ ...exactOff, results: { ...exactOff.results, first: '000321' } })!
+  assert.equal(hitPerm.payoutByType.tod3, 1500)
+  const exactOn = settleThaiDraw({ ...exactOff, settings: base.settings, results: { ...exactOff.results, first: '000123' } })!
+  assert.equal(exactOn.payoutByType.tod3, 1500, 'default rule still pays exact')
+
+  const book = calculateThaiBook(exactOff.bets, exactOff.settings)
+  assert.equal(book.topRows.find(r => r.number === '123')!.tod3, 0)
+  assert.equal(book.topRows.find(r => r.number === '321')!.tod3, 1500)
+  assert.equal(book.todRisk.get('123'), 1500)
+
+  const legacy = { ...initialThaiDraw(), settings: { ...DEFAULT_THAI_SETTINGS } } as ThaiDraw
+  delete (legacy.settings as Partial<typeof legacy.settings>).todIncludesExact
+  assert.equal(normalizeThaiDraw(legacy).settings.todIncludesExact, true, 'older draws keep the original rule')
+  const user = { username: 'staff', role: 'user' as const }
+  assert.throws(() => applyThaiCommand(initialThaiDraw(), { type: 'patch', patch: { settings: exactOff.settings } }, user), DrawForbiddenError)
+  assert.throws(() => applyThaiCommand(initialThaiDraw(), { type: 'patch', patch: { settings: { ...exactOff.settings, todIncludesExact: 'no' } } }), TypeError)
+})

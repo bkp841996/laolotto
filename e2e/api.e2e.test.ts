@@ -364,6 +364,23 @@ describe('lotto-luo API (production build on workerd)', { concurrency: false }, 
     assert.ok(log.some(r => r.action === 'auth.login' && r.lottery === null))
   })
 
+  test('thai tod rule is configurable by admins', async () => {
+    const current = (await draw(root, 'thai')).draw as unknown as { settings: Record<string, unknown> }
+    const exactOff = { ...current.settings, todIncludesExact: false }
+    assert.equal((await command(alice, { type: 'patch', patch: { settings: exactOff } }, 'thai')).status, 403)
+    assert.equal((await command(root, { type: 'patch', patch: { settings: exactOff } }, 'thai')).status, 200)
+    assert.equal((await command(alice, addBets(thaiBet('tod-exact', 'tod3', '123')), 'thai')).status, 200)
+    const results = { first: '000123', front3: ['', ''], back3: ['', ''], bottom2: '' }
+    assert.equal((await command(alice, { type: 'patch', patch: { results } }, 'thai')).status, 200)
+    assert.equal((await command(root, { type: 'reset' }, 'thai')).status, 200)
+    const [latest] = (await alice.get('/api/history?lottery=thai')).json as unknown as { payout: number, netProfit: number }[]
+    assert.deepEqual([latest!.payout, latest!.netProfit], [0, 10], 'exact match does not pay tod when excluded')
+    const after = (await draw(root, 'thai')).draw as unknown as { settings: { todIncludesExact: boolean } }
+    assert.equal(after.settings.todIncludesExact, false, 'rule survives the reset')
+    const log = (await root.get('/api/activity?limit=20')).json as unknown as { action: string, detail: string }[]
+    assert.ok(log.some(r => r.action === 'settings' && r.detail.includes('โต๊ดนับตรงตัว: นับ → ไม่นับ')))
+  })
+
   test('activity log records who did what', async () => {
     const log = (await root.get('/api/activity?limit=200')).json as unknown as { username: string, action: string, detail: string }[]
     const has = (username: string, action: string) => log.some(r => r.username === username && r.action === action)

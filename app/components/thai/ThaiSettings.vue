@@ -25,6 +25,20 @@
           </UFormField>
         </div>
         <USeparator />
+        <UFormField
+          label="กติกาโต๊ด"
+          :help="draw.settings.todIncludesExact
+            ? 'ตัวอย่าง: แทงโต๊ด 123 · ออก 123 → จ่ายโต๊ด · ออก 321 → จ่ายโต๊ด'
+            : 'ตัวอย่าง: แทงโต๊ด 123 · ออก 123 → ไม่จ่ายโต๊ด (ถูกแค่ 3 ตัวบน) · ออก 321 → จ่ายโต๊ด'"
+        >
+          <USwitch
+            :model-value="draw.settings.todIncludesExact"
+            :disabled="!isAdmin"
+            label="โต๊ดนับเลขตรงตัวด้วย"
+            @update:model-value="setTodRule"
+          />
+        </UFormField>
+        <USeparator />
         <div class="grid gap-4 sm:grid-cols-2">
           <UFormField label="ส่วนลดให้ลูกค้า / ค่าคอม (%)">
             <UInputNumber :model-value="draw.settings.discountPercent" :min="0" :max="100" :step="0.5" :disabled="!isAdmin" class="w-full" @update:model-value="v => setPercent('discountPercent', v)" />
@@ -86,6 +100,10 @@ const setMap = (key: 'rates' | 'budgets', type: ThaiType, value: number | null |
 }
 const setPercent = (key: 'discountPercent' | 'layoffDiscountPercent', value: number | null | undefined) => {
   draw.value.settings[key] = Math.min(100, clean(value))
+  save()
+}
+const setTodRule = (value: boolean) => {
+  draw.value.settings.todIncludesExact = value
   save()
 }
 

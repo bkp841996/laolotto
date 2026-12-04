@@ -29,6 +29,8 @@ export interface ThaiSettings {
   halfNumbers: ThaiTypeMap<string[]>
   /** Numbers closed for betting (warning only, like the Lao draw), per type. */
   closedNumbers: ThaiTypeMap<string[]>
+  /** Tod also wins when the first prize matches the bet exactly (not only another permutation). */
+  todIncludesExact: boolean
 }
 
 export interface ThaiWager {
@@ -74,7 +76,8 @@ export const DEFAULT_THAI_SETTINGS: ThaiSettings = {
   layoffDiscountPercent: 0,
   budgets: typeMap(() => 0),
   halfNumbers: typeMap(() => []),
-  closedNumbers: typeMap(() => [])
+  closedNumbers: typeMap(() => []),
+  todIncludesExact: true
 }
 
 export const EMPTY_THAI_RESULTS: ThaiResults = { first: '', front3: ['', ''], back3: ['', ''], bottom2: '' }
@@ -90,7 +93,12 @@ export const initialThaiDraw = (settings: ThaiSettings = DEFAULT_THAI_SETTINGS):
   closed: false
 })
 
-export const normalizeThaiDraw = (draw: ThaiDraw): ThaiDraw => ({ ...draw, closed: draw.closed === true })
+/** Fills fields added after a draw was stored (older draws keep the original rules). */
+export const normalizeThaiDraw = (draw: ThaiDraw): ThaiDraw => ({
+  ...draw,
+  closed: draw.closed === true,
+  settings: { ...draw.settings, todIncludesExact: draw.settings.todIncludesExact !== false }
+})
 
 // ---------- validation ----------
 
@@ -120,13 +128,15 @@ const validateSettings = (value: unknown): ThaiSettings => {
   requireValid(record(value))
   const percent = (v: unknown): v is number => validMoney(v) && v <= 100
   requireValid(percent(value.discountPercent) && percent(value.layoffDiscountPercent))
+  requireValid(typeof value.todIncludesExact === 'boolean')
   return {
     rates: validateTypeMap(value.rates, validMoney),
     discountPercent: value.discountPercent,
     layoffDiscountPercent: value.layoffDiscountPercent,
     budgets: validateTypeMap(value.budgets, validMoney),
     halfNumbers: validateTypeMap(value.halfNumbers, numberList),
-    closedNumbers: validateTypeMap(value.closedNumbers, numberList)
+    closedNumbers: validateTypeMap(value.closedNumbers, numberList),
+    todIncludesExact: value.todIncludesExact
   }
 }
 

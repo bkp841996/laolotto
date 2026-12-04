@@ -33,6 +33,9 @@ const describeSettings = (prev: ThaiSettings, next: ThaiSettings) => {
   }
   if (prev.discountPercent !== next.discountPercent) changes.push(`ส่วนลดลูกค้า % ${money(prev.discountPercent)} → ${money(next.discountPercent)}`)
   if (prev.layoffDiscountPercent !== next.layoffDiscountPercent) changes.push(`ส่วนลดตัดส่ง % ${money(prev.layoffDiscountPercent)} → ${money(next.layoffDiscountPercent)}`)
+  if (prev.todIncludesExact !== next.todIncludesExact) {
+    changes.push(`โต๊ดนับตรงตัว: ${prev.todIncludesExact ? 'นับ' : 'ไม่นับ'} → ${next.todIncludesExact ? 'นับ' : 'ไม่นับ'}`)
+  }
   return changes.join(' · ')
 }
 

@@ -163,11 +163,17 @@ export const calculateThaiBook = (bets: ThaiWager[], settings: ThaiSettings, lay
   // tod pays when the first prize is any permutation of the bet → sum each permutation group once
   const todGroup = new Map<string, number>()
   for (const n of ALL_3) todGroup.set(todKey(n), (todGroup.get(todKey(n)) ?? 0) + payoutOf('tod3', n))
+  // Tod payout if the first prize ends in X: the whole group, minus X's own tod when exact matches don't count
+  const todPayoutIf = (number: string) =>
+    (todGroup.get(todKey(number)) ?? 0) - (settings.todIncludesExact ? 0 : payoutOf('tod3', number))
+  // Worst case per group (what the tod ceiling compares against)
+  const todRisk = new Map<string, number>()
+  for (const n of ALL_3) todRisk.set(todKey(n), Math.max(todRisk.get(todKey(n)) ?? 0, todPayoutIf(n)))
 
   // 3 ตัวบน, โต๊ด and 2 ตัวบน all come from the same first prize: payout if its last 3 digits are X
   const topRows: ThaiTopRow[] = ALL_3.map((number) => {
     const top3 = payoutOf('top3', number)
-    const tod3 = todGroup.get(todKey(number)) ?? 0
+    const tod3 = todPayoutIf(number)
     const top2 = payoutOf('top2', number.slice(1))
     const payout = top3 + tod3 + top2
     return { number, top3, tod3, top2, payout, pnl: netHeldIncome - payout }
@@ -199,6 +205,7 @@ export const calculateThaiBook = (bets: ThaiWager[], settings: ThaiSettings, lay
     topRows,
     rows,
     todGroup,
+    todRisk,
     thresholds,
     totals: {
       grossByType,
@@ -234,10 +241,10 @@ export const thaiWinners = (results: ThaiResults) => {
 export type ThaiWinners = ReturnType<typeof thaiWinners>
 
 /** How many times a wager on `number` of `type` wins (front3/back3 can hit twice when both drawn numbers match). */
-export const thaiHits = (type: ThaiType, number: string, w: ThaiWinners): number => {
+export const thaiHits = (type: ThaiType, number: string, w: ThaiWinners, todIncludesExact = true): number => {
   switch (type) {
     case 'top3': return w.top3 && number === w.top3 ? 1 : 0
-    case 'tod3': return w.top3 && todKey(number) === todKey(w.top3) ? 1 : 0
+    case 'tod3': return w.top3 && todKey(number) === todKey(w.top3) && (todIncludesExact || number !== w.top3) ? 1 : 0
     case 'top2': return w.top2 && number === w.top2 ? 1 : 0
     case 'bottom2': return w.bottom2 && number === w.bottom2 ? 1 : 0
     case 'front3': return w.front3.filter(n => n === number).length
@@ -269,7 +276,7 @@ export const settleThaiDraw = (draw: Pick<ThaiDraw, 'bets' | 'layoffs' | 'settin
     const key = `${b.type}:${b.number}`
     if (seen.has(key)) continue
     seen.add(key)
-    payoutByType[b.type] += held(b.type, b.number).held * effectiveRate(settings, b.type, b.number) * thaiHits(b.type, b.number, w)
+    payoutByType[b.type] += held(b.type, b.number).held * effectiveRate(settings, b.type, b.number) * thaiHits(b.type, b.number, w, settings.todIncludesExact)
   }
   const totalPayout = Object.values(payoutByType).reduce((s, v) => s + v, 0)
   const book = calculateThaiBook(draw.bets, settings, draw.layoffs)
@@ -284,7 +291,7 @@ export const settleThaiDraw = (draw: Pick<ThaiDraw, 'bets' | 'layoffs' | 'settin
     }
     c.gross += b.amount
     c.net += b.amount * ratio
-    const win = b.amount * effectiveRate(settings, b.type, b.number) * thaiHits(b.type, b.number, w)
+    const win = b.amount * effectiveRate(settings, b.type, b.number) * thaiHits(b.type, b.number, w, settings.todIncludesExact)
     c.winByType[b.type] += win
     c.win += win
     c.housePnl = c.net - c.win
@@ -336,7 +343,8 @@ export const computeThaiAutoCut = (bets: ThaiWager[], settings: ThaiSettings, la
         const groups = new Map<string, string[]>()
         for (const n of ALL_3) groups.set(todKey(n), [...(groups.get(todKey(n)) ?? []), n])
         for (const [key, members] of groups) {
-          let excess = (book.todGroup.get(key) ?? 0) - limit
+          // risk follows the tod rule (exact match counted or not); rounds repeat until under the ceiling
+          let excess = (book.todRisk.get(key) ?? 0) - limit
           if (excess <= 0.005) continue
           // trim the biggest payouts in the group first
           for (const n of members.slice().sort((a, b) => held('tod3', b).held * effectiveRate(settings, 'tod3', b) - held('tod3', a).held * effectiveRate(settings, 'tod3', a))) {
