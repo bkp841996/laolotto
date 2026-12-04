@@ -11,7 +11,7 @@
       <template #header="{ collapsed }">
         <NuxtLink to="/" class="flex min-w-0 items-center gap-2.5" :class="collapsed && 'mx-auto'">
           <img src="/favicon.svg" alt="" class="size-8 shrink-0 rounded-lg" width="32" height="32">
-          <span v-if="!collapsed" class="truncate font-bold text-highlighted">หวยลาว</span>
+          <span v-if="!collapsed" class="truncate font-bold text-highlighted">เจ้ามือหวย</span>
         </NuxtLink>
       </template>
 
@@ -43,9 +43,13 @@ const confirm = useConfirmDialog()
 
 const { isAdmin } = useRole()
 const items = computed<NavigationMenuItem[]>(() => [
-  { label: 'ภาพรวม', type: 'label' },
-  { label: 'แดชบอร์ด', icon: 'i-lucide-layout-dashboard', to: '/' },
-  { label: 'ตั้งค่างวด', icon: 'i-lucide-sliders-horizontal', to: '/draw-settings' },
+  { label: '🇱🇦 หวยลาว', type: 'label' },
+  { label: 'แดชบอร์ด', icon: 'i-lucide-layout-dashboard', to: '/lao' },
+  { label: 'ตั้งค่างวด', icon: 'i-lucide-sliders-horizontal', to: '/lao/settings' },
+  { label: '🇹🇭 หวยไทย', type: 'label' },
+  { label: 'แดชบอร์ด', icon: 'i-lucide-layout-dashboard', to: '/thai', class: 'thai-nav' },
+  { label: 'ตั้งค่างวด', icon: 'i-lucide-sliders-horizontal', to: '/thai/settings', class: 'thai-nav' },
+  { label: 'รวม', type: 'label' },
   { label: 'ประวัติงวด', icon: 'i-lucide-history', to: '/history' },
   { label: 'ระบบ', type: 'label' },
   ...(isAdmin.value ? [{ label: 'บันทึกการใช้งาน', icon: 'i-lucide-scroll-text', to: '/activity' }] : []),

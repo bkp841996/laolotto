@@ -58,7 +58,7 @@ import { FetchError } from 'ofetch'
 import { renderSVG } from 'uqr'
 
 definePageMeta({ layout: false })
-useHead({ title: 'เข้าสู่ระบบ · โปรแกรมคำนวณเจ้ามือหวยลาว' })
+useHead({ title: 'เข้าสู่ระบบ · โปรแกรมเจ้ามือหวย ลาว · ไทย' })
 
 type LoginResponse = { step: 'done' } | { step: 'verify' } | { step: 'setup', secret: string, uri: string }
 
@@ -83,7 +83,7 @@ const code = ref<number[]>([])
 const qrSvg = computed(() => setup.value ? renderSVG(setup.value.uri, { border: 1 }) : '')
 const heading = computed(() => ({ password: 'เข้าสู่ระบบ', setup: 'ตั้งค่า 2FA', verify: 'ยืนยันตัวตน' })[step.value])
 const subheading = computed(() => ({
-  password: 'โปรแกรมคำนวณเจ้ามือหวยลาว',
+  password: 'โปรแกรมเจ้ามือหวย ลาว · ไทย',
   setup: 'ต้องตั้งค่าครั้งแรกก่อนเข้าใช้งาน',
   verify: 'ใส่รหัส 6 หลักจากแอป Authenticator'
 })[step.value])

@@ -1,16 +1,17 @@
 # Lotto Luo
 
-แดชบอร์ดเจ้ามือหวยลาว 2 ตัว (port มาจาก `lao-lotto`) — Nuxt 4 + Nitro repo เดียว, เก็บข้อมูลใน Cloudflare D1, มีระบบล็อกอิน (username/password + Turnstile), deploy บน Cloudflare Workers
+แดชบอร์ดเจ้ามือ **หวยลาว 2 ตัว** และ **หวยไทย 3 ตัว / 2 ตัว** (แยกงวดกัน) — Nuxt 4 + Nitro repo เดียว, เก็บข้อมูลใน Cloudflare D1, มีระบบล็อกอิน (username/password + Turnstile), deploy บน Cloudflare Workers
 
 ## โครงสร้าง
 
 | ที่ | หน้าที่ |
 | --- | --- |
-| `shared/lotto/` | engine คำนวณ + validate คำสั่งแก้งวด (ใช้ทั้ง client และ server) |
-| `server/api/draw/` | `GET /api/draw`, `POST /api/draw/commands` (ต้องล็อกอิน, กันเขียนทับด้วยเลข version → `409`) |
+| `shared/lotto/` | หวยลาว: engine + validate คำสั่งแก้งวด (ใช้ทั้ง client และ server) |
+| `shared/lotto/thai/` | หวยไทย: state, engine (ความเสี่ยง/ผล/คัดตัว/โพยด่วน), บันทึก |
+| `server/api/draw/[lottery]/` | `GET /api/draw/lao|thai`, `POST /api/draw/lao|thai/commands` (ต้องล็อกอิน, กันเขียนทับด้วยเลข version → `409`) |
 | `server/api/auth/` | ล็อกอิน 2 ขั้น: รหัสผ่าน + Turnstile → รหัส 2FA (TOTP) → session cookie |
 | `server/api/users/`, `server/api/me/` | จัดการผู้ใช้ (เฉพาะ Admin) และเปลี่ยนรหัสผ่านตัวเอง |
-| `migrations/` | schema D1 (`draw`, `users` + role / 2FA) |
+| `migrations/` | schema D1 (`draws` แถวละหวย, `users` + role / 2FA, `draw_history`, `audit_log`) |
 | `scripts/create-user.ts` | สร้าง/เปลี่ยนรหัส user จาก CLI (ค่าเริ่มต้น Admin, `--user` = User) |
 | `app/composables/useDraw.ts` | state ของงวด (reactive) + ค่าที่คำนวณได้ + โหลด/บันทึก |
 | `app/lib/draw-view.ts` | ตรรกะหน้าจอแบบ pure (กรอง/เรียง/สรุป/CSV/เลขอั้น) มี test |
@@ -77,6 +78,14 @@ pnpm build && pnpm exec wrangler dev   # อ่าน config ที่ Nitro ส
 - session หมดอายุใน 12 ชั่วโมง และถูกตัดทันทีเมื่อ: ลบผู้ใช้, เปลี่ยน/รีเซ็ตรหัสผ่าน, รีเซ็ต 2FA (ทุก request ตรวจกับ D1 ผ่าน `server/middleware/session-guard.ts`)
 
 admin จาก env มีสิทธิ์ก่อน user ใน D1 ที่ชื่อเดียวกัน — เปลี่ยนรหัส admin = แก้ env แล้ว redeploy
+
+## หวยไทย
+
+- เมนู sidebar แยกกลุ่ม **🇱🇦 หวยลาว** (`/lao`) กับ **🇹🇭 หวยไทย** (`/thai`) — หน้าหวยไทยใช้สีแดง หวยลาวใช้สีน้ำเงิน, ประวัติงวด/บันทึกการใช้งานมี badge + แท็บกรองชนิดหวย
+- ประเภทแทง: 3 ตัวบน, 3 ตัวโต๊ด, 3 ตัวหน้า, 3 ตัวท้าย, 2 ตัวบน, 2 ตัวล่าง (อัตราจ่ายเริ่มต้น 900 / 150 / 450 / 450 / 90 / 90 แก้ได้ที่ตั้งค่างวด)
+- ผลรางวัล: รางวัลที่ 1 (6 หลัก → 3 ตัวบน = 3 ท้าย, 2 ตัวบน = 2 ท้าย), เลขหน้า 3 ตัว 2 ชุด, เลขท้าย 3 ตัว 2 ชุด, เลขท้าย 2 ตัว
+- โต๊ดถูกเมื่อเลขสลับตรงกับ 3 ตัวบน (รวมตรงตัว); ความเสี่ยง "3 ตัวบนรวม" คิด 3 ตัวบน + โต๊ดทั้งกลุ่ม + 2 ตัวบน ที่ออกจากรางวัลที่ 1 ใบเดียวกัน
+- โพยด่วน: `123=50*20` (บน×โต๊ด), `12=100*50` (บน×ล่าง), `456 บน 30 โต๊ด 10`, `789 หน้า 40 ท้าย 40`, `34 ล่าง 25`, `123 กลับ = 10`
 
 ## งวด ประวัติ และบันทึก
 

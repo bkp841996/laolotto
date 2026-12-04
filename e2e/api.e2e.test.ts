@@ -112,16 +112,19 @@ const loginEnvAdmin = async () => {
   return client
 }
 
-const draw = async (client: Client) => {
-  const res = await client.get('/api/draw')
+const draw = async (client: Client, lottery = 'lao') => {
+  const res = await client.get(`/api/draw/${lottery}`)
   assert.equal(res.status, 200)
   return res.json as unknown as { version: number, draw: { bets: { id: string, number: string, createdBy?: string }[], closed: boolean, settings: Record<string, unknown> } }
 }
 
-const command = async (client: Client, cmd: unknown) => {
-  const { version } = await draw(client)
-  return client.post('/api/draw/commands', { version, command: cmd })
+const command = async (client: Client, cmd: unknown, lottery = 'lao') => {
+  const { version } = await draw(client, lottery)
+  return client.post(`/api/draw/${lottery}/commands`, { version, command: cmd })
 }
+
+const thaiBet = (id: string, type: string, number: string, amount = 10) =>
+  ({ id, type, number, amount, customer: 'เอ', createdAt: Date.now() })
 
 const bet = (id: string, number: string, top = 20, bottom = 10, extra: Record<string, unknown> = {}) =>
   ({ id, number, topAmount: top, bottomAmount: bottom, customer: 'พี่เอ', createdAt: Date.now(), ...extra })
@@ -144,7 +147,7 @@ before(async () => {
   ], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, CI: '1' }, detached: true })
   for (let i = 0; i < 120; i++) {
     try {
-      if ((await fetch(BASE + '/api/draw')).status === 401) return
+      if ((await fetch(BASE + '/api/draw/lao')).status === 401) return
     } catch { /* not up yet */ }
     await new Promise(resolve => setTimeout(resolve, 500))
   }
@@ -166,7 +169,7 @@ describe('lotto-luo API (production build on workerd)', { concurrency: false }, 
   const alicePass = { temp: 'alice-temp-pass1', own: 'alice-own-pass-2' }
 
   test('security headers on pages and API', async () => {
-    for (const path of ['/login', '/api/draw']) {
+    for (const path of ['/login', '/api/draw/lao']) {
       const res = await fetch(BASE + path)
       assert.equal(res.headers.get('x-frame-options'), 'DENY', path)
       assert.match(res.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/, path)
@@ -176,10 +179,10 @@ describe('lotto-luo API (production build on workerd)', { concurrency: false }, 
 
   test('anonymous requests are rejected', async () => {
     const anon = new Client()
-    for (const path of ['/api/draw', '/api/history', '/api/users', '/api/activity']) {
+    for (const path of ['/api/draw/lao', '/api/history', '/api/users', '/api/activity']) {
       assert.equal((await anon.get(path)).status, 401, path)
     }
-    assert.equal((await anon.post('/api/draw/commands', { version: 0, command: { type: 'reset' } })).status, 401)
+    assert.equal((await anon.post('/api/draw/lao/commands', { version: 0, command: { type: 'reset' } })).status, 401)
     assert.equal((await anon.post('/api/auth/2fa', { code: '123456' })).status, 401)
   })
 
@@ -203,7 +206,7 @@ describe('lotto-luo API (production build on workerd)', { concurrency: false }, 
     const session = await root.get('/api/_auth/session')
     assert.equal(session.json.user?.role, 'admin')
     assert.equal(session.json.secure, undefined, 'secure session data must not reach the browser')
-    assert.match((await root.get('/api/draw')).headers.get('cache-control') ?? '', /no-store/, 'API data is never cached')
+    assert.match((await root.get('/api/draw/lao')).headers.get('cache-control') ?? '', /no-store/, 'API data is never cached')
   })
 
   test('admin creates users with validation', async () => {
@@ -225,7 +228,7 @@ describe('lotto-luo API (production build on workerd)', { concurrency: false }, 
     assert.match(res.json.uri ?? '', /^otpauth:\/\/totp\//)
     secrets.set('alice', res.json.secret ?? '')
     // password alone grants nothing
-    assert.equal((await c.get('/api/draw')).status, 401)
+    assert.equal((await c.get('/api/draw/lao')).status, 401)
     assert.equal((await c.get('/api/_auth/session')).json.user, undefined)
     assert.equal((await c.post('/api/auth/2fa', { code: '000000' })).status, 400)
     assert.equal((await c.post('/api/auth/2fa', { code: 'abc' })).status, 400)
@@ -237,14 +240,14 @@ describe('lotto-luo API (production build on workerd)', { concurrency: false }, 
   })
 
   test('admin-chosen password must be changed before anything else', async () => {
-    assert.equal((await alice.get('/api/draw')).status, 403)
+    assert.equal((await alice.get('/api/draw/lao')).status, 403)
     assert.equal((await alice.get('/api/history')).status, 403)
     assert.equal((await alice.get('/api/_auth/session')).json.user?.mustChangePassword, true)
     assert.equal((await alice.post('/api/me/password', { currentPassword: 'wrong', newPassword: alicePass.own })).status, 400)
     assert.equal((await alice.post('/api/me/password', { currentPassword: alicePass.temp, newPassword: alicePass.temp })).status, 400)
     assert.equal((await alice.post('/api/me/password', { currentPassword: alicePass.temp, newPassword: 'short' })).status, 400)
     assert.equal((await alice.post('/api/me/password', { currentPassword: alicePass.temp, newPassword: alicePass.own })).status, 200)
-    assert.equal((await alice.get('/api/draw')).status, 200, 'session re-issued after the change')
+    assert.equal((await alice.get('/api/draw/lao')).status, 200, 'session re-issued after the change')
     assert.equal((await alice.get('/api/_auth/session')).json.user?.mustChangePassword, undefined)
   })
 
@@ -260,11 +263,11 @@ describe('lotto-luo API (production build on workerd)', { concurrency: false }, 
 
   test('changing the password signs out other sessions', async () => {
     const other = await login('alice', alicePass.own)
-    assert.equal((await other.get('/api/draw')).status, 200)
+    assert.equal((await other.get('/api/draw/lao')).status, 200)
     assert.equal((await alice.post('/api/me/password', { currentPassword: alicePass.own, newPassword: 'alice-third-pass' })).status, 200)
     alicePass.own = 'alice-third-pass'
-    assert.equal((await alice.get('/api/draw')).status, 200, 'the changing session stays signed in')
-    assert.equal((await other.get('/api/draw')).status, 401, 'other session revoked')
+    assert.equal((await alice.get('/api/draw/lao')).status, 200, 'the changing session stays signed in')
+    assert.equal((await other.get('/api/draw/lao')).status, 401, 'other session revoked')
     assert.equal((await other.get('/api/_auth/session')).json.user, undefined, 'revoked cookie is cleared')
   })
 
@@ -291,8 +294,8 @@ describe('lotto-luo API (production build on workerd)', { concurrency: false }, 
     assert.equal((await command(alice, addBets(bet('e2e-1', '56')))).status, 400, 'duplicate id')
     assert.equal((await command(alice, { type: 'patch', patch: { unknownField: 1 } })).status, 400)
     assert.equal((await command(alice, { type: 'nope' })).status, 400)
-    assert.equal((await alice.post('/api/draw/commands', { version: 0, command: { type: 'patch', patch: { drawName: 'x' } } })).status, 409)
-    assert.equal((await alice.post('/api/draw/commands', { version: 'x', command: {} })).status, 400)
+    assert.equal((await alice.post('/api/draw/lao/commands', { version: 0, command: { type: 'patch', patch: { drawName: 'x' } } })).status, 409)
+    assert.equal((await alice.post('/api/draw/lao/commands', { version: 'x', command: {} })).status, 400)
   })
 
   test('closed draw blocks bet edits but allows results', async () => {
@@ -320,6 +323,47 @@ describe('lotto-luo API (production build on workerd)', { concurrency: false }, 
     assert.equal(((await alice.get('/api/history')).json as unknown as unknown[]).length, 0)
   })
 
+  test('thai draw is independent from lao and follows Thai rules', async () => {
+    const empty = await draw(alice, 'thai')
+    assert.equal(empty.draw.bets.length, 0)
+    assert.equal((await alice.get('/api/draw/mega')).status, 404)
+    assert.equal((await alice.post('/api/draw/mega/commands', { version: 0, command: { type: 'reset' } })).status, 404)
+
+    const laoBefore = (await draw(alice)).draw.bets.length
+    const rows = [
+      thaiBet('t1', 'top3', '123'), thaiBet('t2', 'tod3', '321'), thaiBet('t3', 'top2', '23'),
+      thaiBet('t4', 'bottom2', '45'), thaiBet('t5', 'front3', '555'), thaiBet('t6', 'back3', '777')
+    ]
+    const added = await command(alice, addBets(...rows), 'thai')
+    assert.equal(added.status, 200)
+    assert.deepEqual(added.json.draw?.bets.map(b => b.createdBy), Array(6).fill('alice'))
+    assert.equal((await draw(alice)).draw.bets.length, laoBefore, 'lao draw untouched')
+    assert.equal((await command(alice, addBets(thaiBet('t7', 'top3', '12')), 'thai')).status, 400)
+    assert.equal((await command(alice, addBets(thaiBet('t8', 'bottom2', '123')), 'thai')).status, 400)
+    assert.equal((await command(alice, addBets(thaiBet('t9', 'top4', '123')), 'thai')).status, 400)
+
+    assert.equal((await command(alice, { type: 'reset' }, 'thai')).status, 403)
+    assert.equal((await command(alice, { type: 'patch', patch: { closed: true } }, 'thai')).status, 403)
+
+    assert.equal((await command(root, { type: 'patch', patch: { closed: true } }, 'thai')).status, 200)
+    assert.equal((await command(alice, addBets(thaiBet('t10', 'top3', '999')), 'thai')).status, 400, 'thai closed')
+    assert.equal((await command(alice, addBets(bet('lao-open', '12')))).status, 200, 'lao still open')
+    const results = { first: '987123', front3: ['555', '111'], back3: ['000', '777'], bottom2: '45' }
+    assert.equal((await command(alice, { type: 'patch', patch: { results } }, 'thai')).status, 200)
+
+    assert.equal((await command(root, { type: 'reset' }, 'thai')).status, 200)
+    const history = (await alice.get('/api/history?lottery=thai')).json as unknown as { lottery: string, gross: number, payout: number, netProfit: number, winTop: string, winBottom: string }[]
+    assert.equal(history.length, 1)
+    // 3 ตัวบน 9000 + โต๊ด 1500 + 2 ตัวบน 900 + 2 ตัวล่าง 900 + หน้า 4500 + ท้าย 4500
+    assert.deepEqual([history[0]!.lottery, history[0]!.gross, history[0]!.payout, history[0]!.netProfit, history[0]!.winTop, history[0]!.winBottom], ['thai', 60, 21300, 60 - 21300, '123', '45'])
+    const laoHistory = (await alice.get('/api/history?lottery=lao')).json as unknown as unknown[]
+    assert.ok(laoHistory.every(h => (h as { lottery: string }).lottery === 'lao'))
+    const log = (await root.get('/api/activity?limit=50')).json as unknown as { action: string, lottery: string | null, username: string }[]
+    assert.ok(log.some(r => r.action === 'bet.add' && r.lottery === 'thai' && r.username === 'alice'))
+    assert.ok(log.some(r => r.action === 'draw.reset' && r.lottery === 'thai'))
+    assert.ok(log.some(r => r.action === 'auth.login' && r.lottery === null))
+  })
+
   test('activity log records who did what', async () => {
     const log = (await root.get('/api/activity?limit=200')).json as unknown as { username: string, action: string, detail: string }[]
     const has = (username: string, action: string) => log.some(r => r.username === username && r.action === action)
@@ -336,7 +380,7 @@ describe('lotto-luo API (production build on workerd)', { concurrency: false }, 
     const users = (await root.get('/api/users')).json as unknown as { id: number, username: string }[]
     const aliceId = users.find(u => u.username === 'alice')!.id
     assert.equal((await root.post(`/api/users/${aliceId}/reset-2fa`)).status, 200)
-    assert.equal((await alice.get('/api/draw')).status, 401)
+    assert.equal((await alice.get('/api/draw/lao')).status, 401)
     const c = new Client()
     assert.equal((await passwordStep(c, 'alice', alicePass.own)).json.step, 'setup')
   })
@@ -347,10 +391,10 @@ describe('lotto-luo API (production build on workerd)', { concurrency: false }, 
     const aliceId = users.find(u => u.username === 'alice')!.id
     assert.equal((await root.post(`/api/users/${aliceId}/reset-password`, { password: 'short' })).status, 400)
     assert.equal((await root.post(`/api/users/${aliceId}/reset-password`, { password: 'temp-from-admin-1' })).status, 200)
-    assert.equal((await alice.get('/api/draw')).status, 401)
+    assert.equal((await alice.get('/api/draw/lao')).status, 401)
     assert.equal((await passwordStep(new Client(), 'alice', alicePass.own)).status, 401, 'old password no longer works')
     alice = await login('alice', 'temp-from-admin-1')
-    assert.equal((await alice.get('/api/draw')).status, 403, 'must change password again')
+    assert.equal((await alice.get('/api/draw/lao')).status, 403, 'must change password again')
   })
 
   test('2FA brute force forces a fresh password round', async () => {
@@ -382,6 +426,6 @@ describe('lotto-luo API (production build on workerd)', { concurrency: false }, 
     assert.equal((await root.del('/api/users/0')).status, 400)
     const fresh = await loginEnvAdmin()
     assert.equal((await fresh.del('/api/_auth/session')).status, 200)
-    assert.equal((await fresh.get('/api/draw')).status, 401)
+    assert.equal((await fresh.get('/api/draw/lao')).status, 401)
   })
 })

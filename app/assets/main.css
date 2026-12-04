@@ -43,3 +43,13 @@ body {
   font-variant-numeric: tabular-nums;
   line-height: 1.6;
 }
+
+/* Lottery accent: anything inside [data-lottery="thai"] uses the Thai colour as primary */
+[data-lottery="thai"],
+.thai-nav {
+  --ui-primary: #e11d48;
+}
+.dark [data-lottery="thai"],
+.dark .thai-nav {
+  --ui-primary: #f43f5e;
+}

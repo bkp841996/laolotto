@@ -1,7 +1,7 @@
 <template>
   <UDashboardPanel id="history-detail">
     <template #header>
-      <AppNavbar :title="data ? `งวด ${data.draw.drawName}` : 'ประวัติงวด'" />
+      <AppNavbar :title="data ? `งวด ${data.draw.drawName}` : 'ประวัติงวด'" :lottery="data?.lottery" />
     </template>
     <template #body>
       <div class="mx-auto w-full max-w-[1440px] space-y-4 sm:space-y-6">
@@ -12,8 +12,11 @@
 
         <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" title="ไม่พบงวดนี้" />
 
-        <template v-if="data && view">
-          <p class="text-sm text-muted">เก็บเมื่อ {{ formatDate(data.closedAt) }} โดย {{ data.closedBy }}</p>
+        <p v-if="data" class="text-sm text-muted">เก็บเมื่อ {{ formatDate(data.closedAt) }} โดย {{ data.closedBy }}</p>
+
+        <ThaiHistoryDetail v-if="data?.lottery === 'thai'" :draw="data.draw" />
+
+        <template v-else-if="data && view">
 
           <section class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <UCard v-for="card in view.cards" :key="card.label" :ui="{ body: 'p-3 sm:p-5' }">
@@ -58,16 +61,19 @@
 import type { TableColumn } from '@nuxt/ui'
 import { calculateBook, settleDraw } from '#shared/lotto/engine'
 import type { Draw, SavedBet } from '#shared/lotto/state'
+import { buildThaiCsv, calculateThaiBook } from '#shared/lotto/thai/engine'
+import type { ThaiDraw } from '#shared/lotto/thai/state'
 import { buildCsv, csvFileName, customerSummary, DEFAULT_CUSTOMER, fmt, fmtSigned } from '~/lib/draw-view'
 
 const route = useRoute()
-const { data, error } = useFetch<{ id: number, closedAt: number, closedBy: string, draw: Draw }>(() => `/api/history/${route.params.id}`)
-useHead({ title: () => `${data.value ? `งวด ${data.value.draw.drawName}` : 'ประวัติงวด'} · โปรแกรมคำนวณเจ้ามือหวยลาว` })
+type HistoryDetail = { id: number, closedAt: number, closedBy: string } & ({ lottery: 'lao', draw: Draw } | { lottery: 'thai', draw: ThaiDraw })
+const { data, error } = useFetch<HistoryDetail>(() => `/api/history/${route.params.id}`)
+useHead({ title: () => (data.value ? `${data.value.lottery === 'thai' ? 'หวยไทย' : 'หวยลาว'} · งวด ${data.value.draw.drawName}` : 'ประวัติงวด') })
 
 const formatDate = (ms: number) => new Date(ms).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })
 
 const view = computed(() => {
-  if (!data.value) return null
+  if (data.value?.lottery !== 'lao') return null
   const draw = data.value.draw
   const book = calculateBook(draw.bets, draw.settings, draw.layoffs)
   const settlement = settleDraw(book, draw.winTop, draw.winBottom, draw.bets)
@@ -104,11 +110,15 @@ const betColumns: TableColumn<SavedBet>[] = [
 ]
 
 const exportCsv = () => {
-  if (!view.value || !data.value) return
-  const url = URL.createObjectURL(new Blob([buildCsv(view.value.book)], { type: 'text/csv;charset=utf-8;' }))
+  const current = data.value
+  if (!current) return
+  const csv = current.lottery === 'thai'
+    ? buildThaiCsv(calculateThaiBook(current.draw.bets, current.draw.settings, current.draw.layoffs))
+    : view.value ? buildCsv(view.value.book) : ''
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = csvFileName(data.value.draw.drawName)
+  link.download = current.lottery === 'thai' ? `thai-lotto-${current.draw.drawName.replace(/[/\\:*?"<>|]/g, '-')}.csv` : csvFileName(current.draw.drawName)
   link.click()
   URL.revokeObjectURL(url)
 }

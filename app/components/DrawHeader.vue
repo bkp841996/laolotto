@@ -2,12 +2,12 @@
   <UCard :ui="{ body: 'flex flex-col gap-5 p-4 sm:p-6 lg:flex-row lg:items-end lg:justify-between' }">
     <div class="min-w-0 space-y-3">
       <div class="flex flex-wrap items-center gap-2">
-        <UBadge color="neutral" variant="outline" icon="i-lucide-sparkles" label="ภาพรวมงวด" />
+        <UBadge color="primary" variant="subtle" label="🇱🇦 หวยลาว · 2 ตัว" />
         <UBadge v-if="draw.closed" color="error" variant="subtle" icon="i-lucide-lock" label="ปิดรับโพยแล้ว" />
         <UBadge v-else color="success" variant="subtle" icon="i-lucide-lock-open" label="เปิดรับโพย" />
       </div>
       <div>
-        <h1 class="text-xl font-bold leading-tight text-highlighted sm:text-2xl">โปรแกรมคำนวณเจ้ามือหวยลาว</h1>
+        <h1 class="text-xl font-bold leading-tight text-highlighted sm:text-2xl">เจ้ามือหวยลาว</h1>
         <p class="mt-1 text-sm text-muted">จัดการโพย 2 ตัวบน–ล่าง คำนวณความเสี่ยง ตัดส่ง และสรุปผลได้ผลเสีย</p>
       </div>
       <UFormField label="งวดปัจจุบัน" class="sm:max-w-xs">
@@ -18,7 +18,7 @@
     <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:justify-end">
       <UButton icon="i-lucide-refresh-cw" color="neutral" variant="outline" label="โหลดล่าสุด" class="justify-center" @click="refresh()" />
       <UButton icon="i-lucide-download" color="neutral" variant="outline" label="ส่งออก CSV" class="justify-center" @click="exportCsv" />
-      <UButton icon="i-lucide-settings" color="neutral" variant="outline" label="ตั้งค่างวด / เลขอั้น" to="/draw-settings" class="justify-center" />
+      <UButton icon="i-lucide-settings" color="neutral" variant="outline" label="ตั้งค่างวด / เลขอั้น" to="/lao/settings" class="justify-center" />
       <template v-if="isAdmin">
         <UButton
           :icon="draw.closed ? 'i-lucide-lock-open' : 'i-lucide-lock'"

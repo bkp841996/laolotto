@@ -24,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-useHead({ title: 'ตั้งค่าระบบ · โปรแกรมคำนวณเจ้ามือหวยลาว' })
+useHead({ title: 'ตั้งค่าระบบ · เจ้ามือหวย' })
 
 const { user } = useUserSession()
 const isAdmin = computed(() => user.value?.role === 'admin')

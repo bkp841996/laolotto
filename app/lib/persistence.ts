@@ -1,13 +1,20 @@
-import { drawPatch, type Draw, type DrawResponse } from '#shared/lotto/state'
+import { diffDraw, type PersistedDraw } from '#shared/lotto/patch'
 
 export interface DashboardOptions {
   status: (message: string, error?: boolean) => void
 }
 
-interface PersistenceOptions extends DashboardOptions {
-  state: Draw
+interface PersistenceOptions<D extends PersistedDraw> extends DashboardOptions {
+  state: D
+  /** API base for this lottery, e.g. /api/draw/thai */
+  endpoint: string
   signal: AbortSignal
   apply: () => void
+}
+
+interface DrawResponse<D> {
+  version: number
+  draw: D
 }
 
 class RequestError extends Error {
@@ -28,17 +35,17 @@ const errorMessage = (error: unknown) => error instanceof RequestError
   ? error.message
   : 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตหรือรอสักครู่แล้วกด "โหลดล่าสุด"'
 
-export const createPersistence = ({ state, signal, status, apply }: PersistenceOptions) => {
+export const createPersistence = <D extends PersistedDraw>({ state, endpoint, signal, status, apply }: PersistenceOptions<D>) => {
   let version: number | null = null
-  let saved: Draw = clone(state)
+  let saved: D = clone(state)
   let queued = saved
   let generation = 0
   let saving = 0
   let loading = false
   let writes = Promise.resolve()
 
-  const request = async (path = '', options: RequestInit = {}): Promise<DrawResponse> => {
-    const response = await fetch('/api/draw' + path, { ...options, cache: 'no-store', signal })
+  const request = async (path = '', options: RequestInit = {}): Promise<DrawResponse<D>> => {
+    const response = await fetch(endpoint + path, { ...options, cache: 'no-store', signal })
     if (!response.ok) {
       if (response.status === 401) void navigateTo('/login')
       const details = await response.json().catch(() => ({}))
@@ -52,7 +59,7 @@ export const createPersistence = ({ state, signal, status, apply }: PersistenceO
     return response.json()
   }
 
-  const accept = (response: DrawResponse) => {
+  const accept = (response: DrawResponse<D>) => {
     version = response.version
     saved = response.draw
   }
@@ -100,7 +107,7 @@ export const createPersistence = ({ state, signal, status, apply }: PersistenceO
       return
     }
     const snapshot = clone(state)
-    const patch = drawPatch(queued, snapshot)
+    const patch = diffDraw(queued, snapshot)
     if (!reset && !Object.keys(patch).length) return
     const command = reset ? { type: 'reset' } : { type: 'patch', patch }
     queued = snapshot

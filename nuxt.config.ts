@@ -15,12 +15,12 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: "th" },
-      title: "โปรแกรมคำนวณเจ้ามือหวยลาว (2 หลัก)",
+      title: "โปรแกรมเจ้ามือหวย ลาว · ไทย",
       meta: [
-        { name: "description", content: "จัดการโพยหวยลาว 2 ตัวบน–ล่าง คำนวณความเสี่ยง ตัดส่ง และสรุปผลได้ผลเสีย" },
+        { name: "description", content: "จัดการโพยหวยลาว 2 ตัว และหวยไทย 3 ตัว / 2 ตัว คำนวณความเสี่ยง ตัดส่ง และสรุปผลได้ผลเสีย" },
         { name: "theme-color", content: "#004dff" },
         { property: "og:type", content: "website" },
-        { property: "og:title", content: "โปรแกรมคำนวณเจ้ามือหวยลาว" },
+        { property: "og:title", content: "โปรแกรมเจ้ามือหวย ลาว · ไทย" },
         { property: "og:description", content: "จัดการโพย · คำนวณความเสี่ยง · ตัดส่ง · สรุปผล" },
         // Relative URL works for most chat apps; set an absolute URL once the domain is final.
         { property: "og:image", content: "/og-image.png" },

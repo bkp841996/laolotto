@@ -8,7 +8,7 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
-    "test": "node --test shared/lotto/engine.test.ts server/draw.test.ts server/safe-equal.test.ts server/totp.test.ts shared/lotto/rules.test.ts app/lib/draw-view.test.ts",
+    "test": "node --test shared/lotto/engine.test.ts server/draw.test.ts server/safe-equal.test.ts server/totp.test.ts shared/lotto/rules.test.ts shared/lotto/thai/thai.test.ts app/lib/draw-view.test.ts",
     "lint": "eslint .",
     "typecheck": "nuxt typecheck --checker golar",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",

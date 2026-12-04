@@ -37,7 +37,7 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { FetchError } from 'ofetch'
 
 definePageMeta({ layout: false })
-useHead({ title: 'ตั้งรหัสผ่านใหม่ · โปรแกรมคำนวณเจ้ามือหวยลาว' })
+useHead({ title: 'ตั้งรหัสผ่านใหม่ · โปรแกรมเจ้ามือหวย ลาว · ไทย' })
 
 const { fetch: refreshSession, clear } = useUserSession()
 

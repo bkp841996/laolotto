@@ -13,11 +13,20 @@
                 <h2 class="text-base font-semibold text-highlighted sm:text-lg">ใครทำอะไร เมื่อไหร่</h2>
                 <p class="mt-0.5 text-xs text-muted sm:text-sm">บันทึกการเข้าสู่ระบบ จัดการผู้ใช้ เพิ่ม/ลบโพย ตัดส่ง ผลรางวัล ตั้งค่า และการเริ่มงวดใหม่</p>
               </div>
-              <UInput v-model="filter" icon="i-lucide-search" placeholder="ค้นหาผู้ใช้ / เลข / รายละเอียด" size="sm" class="w-64" />
+              <div class="flex flex-wrap items-center gap-2">
+                <UTabs v-model="lotteryFilter" :items="lotteryFilters" :content="false" size="sm" />
+                <UInput v-model="filter" icon="i-lucide-search" placeholder="ค้นหาผู้ใช้ / เลข / รายละเอียด" size="sm" class="w-64" />
+              </div>
             </div>
           </template>
           <UTable :data="filtered" :columns="columns" :loading="loading" empty="ยังไม่มีบันทึก">
             <template #at-cell="{ row }"><span class="whitespace-nowrap text-muted">{{ formatDate(row.original.at) }}</span></template>
+            <template #lottery-cell="{ row }">
+              <UBadge v-if="isLottery(row.original.lottery)" :data-lottery="row.original.lottery" color="primary" variant="subtle" class="whitespace-nowrap">
+                {{ LOTTERY_FLAGS[row.original.lottery] }} {{ LOTTERY_LABELS[row.original.lottery] }}
+              </UBadge>
+              <span v-else class="text-muted">บัญชี</span>
+            </template>
             <template #username-cell="{ row }"><span class="font-medium text-highlighted">{{ row.original.username }}</span></template>
             <template #action-cell="{ row }">
               <UBadge :color="labelOf(row.original.action).color" variant="subtle" class="whitespace-nowrap">{{ labelOf(row.original.action).label }}</UBadge>
@@ -35,11 +44,13 @@
 
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
+import { isLottery, LOTTERY_FLAGS, LOTTERY_LABELS } from '#shared/lotto/lottery'
 
-useHead({ title: 'บันทึกการใช้งาน · โปรแกรมคำนวณเจ้ามือหวยลาว' })
+useHead({ title: 'บันทึกการใช้งาน · เจ้ามือหวย' })
 
 interface LogRow {
   id: number
+  lottery: string | null
   at: number
   username: string
   action: string
@@ -88,13 +99,24 @@ const load = async () => {
 }
 onMounted(() => { if (isAdmin.value) void load() })
 
+const lotteryFilter = ref<'all' | 'lao' | 'thai' | 'account'>('all')
+const lotteryFilters = [
+  { label: 'ทั้งหมด', value: 'all' },
+  { label: `${LOTTERY_FLAGS.lao} ลาว`, value: 'lao' },
+  { label: `${LOTTERY_FLAGS.thai} ไทย`, value: 'thai' },
+  { label: 'บัญชี', value: 'account' }
+]
+
 const filtered = computed(() => {
   const q = filter.value.trim().toLowerCase()
-  return q ? rows.value.filter(r => `${r.username} ${r.detail} ${labelOf(r.action).label}`.toLowerCase().includes(q)) : rows.value
+  return rows.value
+    .filter(r => lotteryFilter.value === 'all' || (lotteryFilter.value === 'account' ? !r.lottery : r.lottery === lotteryFilter.value))
+    .filter(r => !q || `${r.username} ${r.detail} ${labelOf(r.action).label}`.toLowerCase().includes(q))
 })
 
 const columns: TableColumn<LogRow>[] = [
   { accessorKey: 'at', header: 'เวลา' },
+  { accessorKey: 'lottery', header: 'หวย' },
   { accessorKey: 'username', header: 'ผู้ใช้' },
   { accessorKey: 'action', header: 'การกระทำ' },
   { accessorKey: 'detail', header: 'รายละเอียด' }

@@ -1,11 +1,11 @@
 <template>
-  <UDashboardPanel id="draw-settings">
+  <UDashboardPanel id="lao-settings">
     <template #header>
-      <AppNavbar title="ตั้งค่างวด" />
+      <AppNavbar title="ตั้งค่างวด" lottery="lao" />
     </template>
     <template #body>
       <div class="mx-auto w-full max-w-6xl space-y-4 sm:space-y-6">
-        <DrawErrorAlert />
+        <DrawErrorAlert lottery="lao" />
         <DrawSettings />
       </div>
     </template>
@@ -13,5 +13,5 @@
 </template>
 
 <script setup lang="ts">
-useHead({ title: 'ตั้งค่างวด · โปรแกรมคำนวณเจ้ามือหวยลาว' })
+useHead({ title: 'หวยลาว · ตั้งค่างวด' })
 </script>

@@ -5,8 +5,8 @@ export default defineEventHandler(async (event) => {
   const before = Number(query.before)
   const db = useDB(event)
   const statement = Number.isSafeInteger(before) && before > 0
-    ? db.prepare('SELECT id, at, username, action, detail FROM audit_log WHERE id < ? ORDER BY id DESC LIMIT ?').bind(before, limit)
-    : db.prepare('SELECT id, at, username, action, detail FROM audit_log ORDER BY id DESC LIMIT ?').bind(limit)
-  const { results } = await statement.all<{ id: number, at: number, username: string, action: string, detail: string }>()
+    ? db.prepare('SELECT id, at, username, action, detail, lottery FROM audit_log WHERE id < ? ORDER BY id DESC LIMIT ?').bind(before, limit)
+    : db.prepare('SELECT id, at, username, action, detail, lottery FROM audit_log ORDER BY id DESC LIMIT ?').bind(limit)
+  const { results } = await statement.all<{ id: number, at: number, username: string, action: string, detail: string, lottery: string | null }>()
   return results
 })

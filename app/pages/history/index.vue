@@ -15,16 +15,28 @@
 
         <UCard :ui="{ body: 'p-0 sm:p-0' }">
           <template #header>
-            <h2 class="text-base font-semibold text-highlighted sm:text-lg">งวดที่ผ่านมา</h2>
-            <p class="mt-0.5 text-xs text-muted sm:text-sm">งวดจะถูกเก็บที่นี่อัตโนมัติเมื่อกด "เริ่มงวดใหม่"</p>
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 class="text-base font-semibold text-highlighted sm:text-lg">งวดที่ผ่านมา</h2>
+                <p class="mt-0.5 text-xs text-muted sm:text-sm">งวดจะถูกเก็บที่นี่อัตโนมัติเมื่อกด "เริ่มงวดใหม่"</p>
+              </div>
+              <UTabs v-model="filter" :items="filters" :content="false" size="sm" />
+            </div>
           </template>
-          <UTable :data="items ?? []" :columns="columns" :loading="pending" empty="ยังไม่มีประวัติงวด">
+          <UTable :data="filtered" :columns="columns" :loading="pending" empty="ยังไม่มีประวัติงวด">
+            <template #lottery-cell="{ row }">
+              <UBadge :data-lottery="row.original.lottery" color="primary" variant="subtle" class="whitespace-nowrap">
+                {{ LOTTERY_FLAGS[row.original.lottery] }} {{ LOTTERY_LABELS[row.original.lottery] }}
+              </UBadge>
+            </template>
             <template #drawName-cell="{ row }">
               <NuxtLink :to="`/history/${row.original.id}`" class="font-semibold text-primary hover:underline">{{ row.original.drawName }}</NuxtLink>
               <p class="text-xs text-muted">{{ formatDate(row.original.closedAt) }} · {{ row.original.closedBy }}</p>
             </template>
             <template #result-cell="{ row }">
-              <span v-if="row.original.winTop || row.original.winBottom" class="tabular-nums">บน {{ row.original.winTop || '-' }} · ล่าง {{ row.original.winBottom || '-' }}</span>
+              <span v-if="row.original.winTop || row.original.winBottom" class="tabular-nums">
+                {{ row.original.lottery === 'thai' ? '3 ตัวบน' : 'บน' }} {{ row.original.winTop || '-' }} · ล่าง {{ row.original.winBottom || '-' }}
+              </span>
               <UBadge v-else color="neutral" variant="subtle" size="sm">ยังไม่ออกผล</UBadge>
             </template>
             <template #betCount-cell="{ row }">{{ fmt(row.original.betCount) }}</template>
@@ -49,12 +61,14 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 import { FetchError } from 'ofetch'
+import { LOTTERY_FLAGS, LOTTERY_LABELS, type Lottery } from '#shared/lotto/lottery'
 import { fmt, fmtSigned } from '~/lib/draw-view'
 
-useHead({ title: 'ประวัติงวด · โปรแกรมคำนวณเจ้ามือหวยลาว' })
+useHead({ title: 'ประวัติงวด · เจ้ามือหวย' })
 
 interface HistoryItem {
   id: number
+  lottery: Lottery
   drawName: string
   gross: number
   netHeld: number
@@ -71,9 +85,17 @@ const { isAdmin } = useRole()
 const confirm = useConfirmDialog()
 const toast = useToast()
 const { data: items, pending, refresh } = useFetch<HistoryItem[]>('/api/history')
+const filter = ref<'all' | Lottery>('all')
+const filters = [
+  { label: 'ทั้งหมด', value: 'all' },
+  { label: `${LOTTERY_FLAGS.lao} ลาว`, value: 'lao' },
+  { label: `${LOTTERY_FLAGS.thai} ไทย`, value: 'thai' }
+]
+const filtered = computed(() => (items.value ?? []).filter(i => filter.value === 'all' || i.lottery === filter.value))
 
 const right = { class: { th: 'text-right', td: 'text-right tabular-nums' } }
 const columns: TableColumn<HistoryItem>[] = [
+  { accessorKey: 'lottery', header: 'หวย' },
   { accessorKey: 'drawName', header: 'งวด' },
   { id: 'result', header: 'ผล' },
   { accessorKey: 'betCount', header: 'โพย', meta: right },
@@ -86,7 +108,7 @@ const columns: TableColumn<HistoryItem>[] = [
 const formatDate = (ms: number) => new Date(ms).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })
 
 const cards = computed(() => {
-  const list = items.value ?? []
+  const list = filtered.value
   const total = list.reduce((sum, i) => sum + i.netProfit, 0)
   const best = list.reduce<HistoryItem | undefined>((a, i) => (!a || i.netProfit > a.netProfit ? i : a), undefined)
   const worst = list.reduce<HistoryItem | undefined>((a, i) => (!a || i.netProfit < a.netProfit ? i : a), undefined)
@@ -100,10 +122,10 @@ const cards = computed(() => {
 })
 
 const remove = async (item: HistoryItem) => {
-  if (!await confirm({ title: 'ลบประวัติงวด?', description: `ลบงวด "${item.drawName}" ถาวร กู้คืนไม่ได้`, confirmLabel: 'ลบ', danger: true })) return
+  if (!await confirm({ title: 'ลบประวัติงวด?', description: `ลบงวด${LOTTERY_LABELS[item.lottery]} "${item.drawName}" ถาวร กู้คืนไม่ได้`, confirmLabel: 'ลบ', danger: true })) return
   try {
     await $fetch(`/api/history/${item.id}`, { method: 'DELETE' })
-    toast.add({ title: `ลบงวด ${item.drawName} แล้ว`, color: 'success' })
+    toast.add({ title: `ลบงวด ${LOTTERY_LABELS[item.lottery]} ${item.drawName} แล้ว`, color: 'success' })
     await refresh()
   } catch (e) {
     toast.add({ title: e instanceof FetchError && typeof e.data?.message === 'string' ? e.data.message : 'ลบไม่สำเร็จ', color: 'error' })
